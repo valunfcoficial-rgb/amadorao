@@ -725,6 +725,8 @@ function fechaDia(d,ids){if(d>=336)ids.add(K.w.c.findIndex(c=>c.t=='inter'));for
 /* passa um dia; devolve true se o ano acabou */
 function passaDia(){const d=K.day,hoje=K.w.m.filter(m=>m.d==d);for(const m of doDia(d))simula(m);
  fechaDia(d,new Set(hoje.map(m=>m.c)));
+ const fi=hoje.filter(m=>K.w.c[m.c].t=='inter'&&m.x!=null);
+ if(fi.length)(K.fases??=[]).push({ano:K.ano,f:fi[0].f,meu:K.club,j:fi.map(({a,b,x,y,w,pen})=>({a,b,x,y,w,pen}))});
  if(d==30||d==242){K.props=[];diz('A janela de transferências fechou.')}
  if(!K.tec)diaFisico();
  K.day++;
@@ -732,7 +734,8 @@ function passaDia(){const d=K.day,hoje=K.w.m.filter(m=>m.d==d);for(const m of do
  else if(janela(K.day)&&K.day%9==0)propostas();
  if(K.club&&K.conf<10&&K.st.j>25){diz('Demitido do '+K.club+'. Estás livre no mercado.');K.club=null;K.conf=50;propostas(true);propostas(true)}
  if(!K.club&&K.day%30==0)propostas(true);
- if(K.day>=360){fimAno();return true}return false}
+ /* a premiação vem logo depois da final do Intercontinental: passa os dias que sobram (salário, treino) e fecha o ano */
+ if(K.day>=360||K.w.c.some(c=>c.t=='inter'&&c.fim)){for(;K.day<360;K.day++)if(!K.tec)diaFisico();fimAno();return true}return false}
 const proximoMeu=()=>K.w.m.filter(m=>m.x==null&&meuJogo(m)).sort((a,b)=>a.d-b.d)[0];
 function propostas(livre){if(K.tec){K.merc=null;return}const o=ovr(),media=K.st.j?K.st.nota/K.st.j:6,bonus=Math.round((media-6.3)*7)+(K.st.j>5?Math.min(5,(K.st.g+K.st.a)/K.st.j*5):0);
  const todos=paises().flatMap(l=>l.t.map(t=>({n:t.n,s:t.s,l:l.n}))).filter(t=>t.n!=K.club);
@@ -1059,7 +1062,7 @@ function jogar(m,tit){
  addEventListener('keydown',tecla);addEventListener('keyup',tecla);
  function sair(){removeEventListener('keydown',tecla);removeEventListener('keyup',tecla);d.remove();jogoAtual=null;
   const [eu1,adv]=J.placar,x=casa?eu1:adv,y=casa?adv:eu1;
-  aplica(m,x,y,J.gols,J.assist,tit,J.nota,J.en,{am:J.amarelo&&!J.vermelho,verm:J.vermelho});passaDia();gr();ver()}
+  aplica(m,x,y,J.gols,J.assist,tit,J.nota,J.en,{am:J.amarelo&&!J.vermelho,verm:J.vermelho});const virou=passaDia();gr();ver();if(virou)gala()}
  $q('#pjr').onclick=()=>{J.resto()};
  let aberto='';
  const barra=document.createElement('div');barra.className='pen';d.insertBefore(barra,$q('.ctl'));
@@ -1149,7 +1152,17 @@ function boneco(a,camisa,trofeu,tam=230){const sobe=trofeu?'<animate attributeNa
  <circle cx="91" cy="107" r="3" fill="#111"/><circle cx="109" cy="107" r="3" fill="#111"/><path d="M90 119q10 9 20 0" fill="none" stroke="#3a1610" stroke-width="3" stroke-linecap="round"/>
  ${braco(bracos[0],'M74 150Q50 170 82 196')}${braco(bracos[1],'M126 150Q150 170 118 196')}
  ${trofeu?`<g>${TROFEU[trofeu]}${maos}<animateTransform attributeName="transform" type="translate" from="0 132" to="0 0" dur="1.3s" fill="freeze" calcMode="spline" keySplines=".2 .8 .3 1" keyTimes="0;1" values="0 132;0 0"/></g>`:''}</svg>`}
-function gala(){const g=K.gala;if(!g)return;document.querySelector('.gala')?.remove();const d=document.createElement('div');d.className='gala';document.body.append(d);let i=0,tm;
+/* telas obrigatórias: uma por fase do Intercontinental, sem botão de pular */
+let faseEl=null;
+function mostraFases(){const f=K?.fases?.[0];if(!f||faseEl)return;const d=faseEl=document.createElement('div'),fim=f.f=='Final';
+ d.style.cssText='position:fixed;inset:0;z-index:40;background:var(--bg);color:var(--t);overflow:auto;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 16px 24px';
+ const t=(j,n)=>`<span class="${n==f.meu?'me':''}">${j.w==n?'✅ ':''}${n}</span>`;
+ d.innerHTML=`<small>Intercontinental ${f.ano}</small><h2>${f.f}</h2>${f.j.map(j=>`<div class="k"><p>${t(j,j.a)} <b>${j.x} x ${j.y}</b> ${t(j,j.b)}</p>${j.pen?'<small>decidido nos pênaltis</small>':''}</div>`).join('')}${fim?`<h2>🏆 ${f.j[0].w} é campeão!</h2>`:''}<button class="p" style="width:100%;margin-top:16px">${fim?'Continuar':'Próxima fase'}</button>`;
+ document.body.append(d);
+ d.querySelector('button').onclick=()=>{d.remove();faseEl=null;K.fases.shift();
+  if(K.fases.length){gr();return mostraFases()}
+  const premiar=K.galaDepois;delete K.galaDepois;gr();if(premiar)gala()}}
+function gala(){if(K?.fases?.length){K.galaDepois=1;gr();return mostraFases()}const g=K.gala;if(!g)return;document.querySelector('.gala')?.remove();const d=document.createElement('div');d.className='gala';document.body.append(d);let i=0,tm;
  const palco='<div class="luz e"></div><div class="luz d"></div>';
  const chuva=n=>Array.from({length:n},()=>`<i class="cf" style="left:${R()*100}%;background:${pick(['#ffd83d','#fff','#e2a900','#3d8bfd','#28c76f','#ff5c7a'])};animation-duration:${2+R()*3}s;animation-delay:${R()*2}s"></i>`).join('');
  const fogos=()=>Array.from({length:4},(_,k)=>`<div class="fogo" style="left:${[15,80,25,72][k]}%;top:${[14,20,72,65][k]}%">${Array.from({length:12},(_,j)=>`<i style="--a:${j*30}deg;animation-delay:${k*.45}s;background:${['#ffd83d','#ff5c7a','#3d8bfd','#28c76f'][k]}"></i>`).join('')}</div>`).join('');
@@ -1171,6 +1184,10 @@ function calendario(){const meus=K.w.m.filter(meuJogo).map(m=>({d:m.d,h:cartao(m
  K.w.c.forEach((c,i)=>{const meu=c.sel?K.nac:K.club;if(c.fim||!c.dt.length||!meu||c.t=='inter')return;
   const vivo=K.w.m.some(m=>m.c==i&&m.x==null&&(m.a==meu||m.b==meu))||c.fase=='grupos'&&c.g.some(g=>g.t.includes(meu));if(!vivo)return;
   for(const d of c.dt)meus.push({d,h:`<div class="jg" style="border-color:${c.cor};opacity:.65"><span class="tag" style="background:${c.cor}">${c.n}</span> <small>${curta(d)} · mata-mata: adversário a definir, se classificar</small></div>`})});
+ /* classificado ao Intercontinental mas ainda sem sorteio: já aparece na agenda */
+ const ic=K.w.c.findIndex(c=>c.t=='inter'),vaga=['Libertadores','Champions League','AFC Champions Elite','Champions League Africana','Champions League da Oceania','Champions Cup da Concacaf'].find(n=>K.club&&campeao(n)==K.club);
+ if(vaga&&!K.w.c[ic].fim&&!K.w.m.some(m=>m.c==ic&&meuJogo(m))){const d=vaga=='Champions League'?351:vaga=='Champions League da Oceania'||(K.ano%2?vaga=='Champions League Africana':vaga=='AFC Champions Elite')?341:344;
+  meus.push({d,h:`<div class="jg" style="border-color:${COR.inter}"><span class="tag" style="background:${COR.inter}">Intercontinental</span> <small>${curta(d)} · classificado como campeão (${vaga}), adversário a definir</small></div>`})}
  meus.sort((a,b)=>a.d-b.d);const M=lista_('Janeiro,Fevereiro,Março,Abril,Maio,Junho,Julho,Agosto,Setembro,Outubro,Novembro,Dezembro');let o='',mes=-1;
  const ab=janela(K.day);o+=`<p>Janela de transferências: <b class="${ab?'ab':'fe'}">${ab?'ABERTA':'FECHADA'}</b></p><p>${Object.entries({...Object.fromEntries(K.w.m.filter(meuJogo).map(m=>[K.w.c[m.c].n,K.w.c[m.c].cor]))}).map(([n,c])=>`<span class="tag" style="background:${c}">${n}</span>`).join(' ')}</p>`;
  for(const e of meus){const mm=dt(e.d).getUTCMonth();if(mm!=mes){mes=mm;const w=mm==0||mm==6||mm==7;o+=`<h3>${M[mm]} <small class="${w?'ab':'fe'}">· janela ${w?'ABERTA':'FECHADA'}</small></h3>`}o+=e.h}
@@ -1218,7 +1235,7 @@ function ver(){migra();if(K){K.av??=avPadrao();if(!ex().meta)novaMeta()}tela.cla
   if(aba=='transf')o+=`<p><b>Janela de transferências ${ab?'aberta':'fechada'}</b></p>`+transferencias();
   if(aba=='mais')o+=telaSlots()+`<details ${abreAv?'open':''}><summary>Visual do jogador</summary><div style="text-align:center">${boneco(K.av,cor(K.club||K.nac),null,180)}</div>${avForm(K.av)}</details>`+telaCodigos()+`<h3>Meus prêmios</h3><p>${K.ind.join('<br>')||'Nenhum ainda.'}</p>`+(K.galas?.length?bt('gala','Rever última premiação')+K.galas.map(g=>`<h3>${g.ano}</h3>`+[...g.r].reverse().map(x=>`<p>${x.i} <small>${x.t}</small><br><b>${x.n}</b></p>`).join('')).join(''):'<p><small>A premiação acontece no fim do ano.</small></p>')+`<h3>Clubes e troféus</h3>`+[...Object.entries(K.h),['Seleção',K.sel]].map(([n,r])=>`<p><b>${n}</b>: ${r.j} jogos, ${r.g} gols, ${r.a} assist.<br><small>${r.t.join(', ')||'sem títulos'}</small></p>`).join('')+`<p><small>Convocação: dificuldade ${dif(nac())}/5 · ${convocado()?'estás convocável':'ainda não convocado'}</small></p><div class="r">${K.idade>=32&&!K.fim?bt('apo','Aposentar'):''}${bt('apagar','Apagar carreira')}</div>`;
   if(!K.fim)o+=`<div class="jogar">${bt('um','▶ Jogar próxima partida','class="p"')}</div>`}
- tela.innerHTML=o;tela.style.display='block'}
+ tela.innerHTML=o;tela.style.display='block';mostraFases()}
 const CABRA='<svg viewBox="0 0 64 64" width="56" height="56" role="img" aria-label="Cabra de ouro"><g fill="#f2c230" stroke="#8a6200" stroke-width="2" stroke-linejoin="round"><path d="M25 19C22 7 12 3 4 9c8 0 12 5 15 15zM39 19c3-12 13-16 21-10-8 0-12 5-15 15z"/><path d="M20 27L5 29c3 7 9 9 17 6zM44 27l15 2c-3 7-9 9-17 6z"/><path d="M20 21q12-7 24 0l-5 27q-7 7-14 0z"/><path d="M27 52l5 11 5-11z"/></g><g fill="#5c4100"><circle cx="26" cy="31" r="2.5"/><circle cx="38" cy="31" r="2.5"/><path d="M28 44l4 3 4-3" fill="none" stroke="#5c4100" stroke-width="2"/></g></svg>';
 const bolas=()=>K.ind.filter(x=>x.startsWith('1º na Bola de Ouro')).length;
 function meusNumeros(){const l=[...Object.entries(K.h),['Seleção '+K.nac,K.sel]].filter(([n,r])=>r.j),tot=k=>l.reduce((a,[n,r])=>a+r[k],0);
@@ -1231,11 +1248,13 @@ function prateleira(){
  if(bolas()>=7)ind.unshift(['👽','Troféu Alien','7 Bolas de Ouro']);
  const andar=(titulo,l,vazio)=>`<h3>${titulo} (${l.length})</h3><div class="prat">${l.length?l.map(([i,t,c])=>`<div><span>${i}</span><b>${t}</b>${c?`<small>${c}</small>`:''}</div>`).join(''):`<p>${vazio}</p>`}</div>`;
  return `<p><small>Bolas de Ouro: ${bolas()}. Próximo GOAT: ${bolas()%5}/5.</small></p>`+andar('Troféus individuais',ind,'Vazia por enquanto. Os prêmios individuais saem no fim do ano.')+andar('Troféus de equipe',eq,'Vazia por enquanto. Ganhe um campeonato para estrear a prateleira.')}
-function botao(){const m=proximoMeu();
- if(!m){while(!passaDia());gr();ver();return gala()}
+/* avança até surgir um jogo teu (o Intercontinental só é sorteado em dezembro); null se o ano acabar antes */
+function buscaMeu(){let m;while(!(m=proximoMeu()))if(passaDia())return null;return m}
+function botao(){const m=buscaMeu();
+ if(!m){gr();ver();return gala()}
  const ano=K.ano;while(K.day<m.d)if(passaDia())break;
  if(K.ano!=ano){gr();ver();return gala()}
- if(!meuJogo(m)||!eu(m)){passaDia();gr();return ver()}
+ if(!meuJogo(m)||!eu(m)){const virou=passaDia();gr();ver();if(virou)gala();return}
  ex();
  const c=K.w.c[m.c],meu=c.sel?K.nac:K.club,casa=m.a==meu,[x,y]=placar(m.a,m.b,m.neutro,c.sel),tit=titular(m),lado=casa?0:1,num=CAM[K.pos],gp=grupo(K.pos);
  if(modo==2)return jogar(m,tit);
@@ -1282,7 +1301,7 @@ function botao(){const m=proximoMeu();
   if(K.pos<4)return R()<.7?defende():bolaParada();
   const r=R();if(K.pos==5?r<.55:r<.2)return ponta();if(r>.88)return bolaParada();ataque(rnd(8,32))}
  partida({a:m.a,b:m.b,x,y,dur:30,gols:lista,momentos,eu:[lado,num],el:[0,1].map(i=>Array.from({length:11},(_,j)=>i==lado&&j==num?K.nome:NOMES[(j+i*9)%20])),lance,
-  fim(){const fx=this.gols.filter(u=>!u.s).length,fy=this.gols.length-fx,meus=this.gols.filter(u=>u.s==lado),g_=meus.filter(u=>u.q==num&&K.pos).length;aplica(m,fx,fy,g_,meus.filter(u=>u.ast).length,tit);passaDia();gr();ver()}})}
+  fim(){const fx=this.gols.filter(u=>!u.s).length,fy=this.gols.length-fx,meus=this.gols.filter(u=>u.s==lado),g_=meus.filter(u=>u.q==num&&K.pos).length;aplica(m,fx,fy,g_,meus.filter(u=>u.ast).length,tit);const virou=passaDia();gr();ver();if(virou)gala()}})}
 const custo=v=>v>=90?4:v>=80?3:v>=70?2:1;
 const chanceGol=(d,fin)=>Math.min(.92,Math.max(.01,.75*Math.exp(-(d-5)/11)*(.35+fin/77)));
 function realista(){const ano=K.ano,alvo=doAno(ate),ini=K.day;if(!(alvo>=ini))return;
@@ -1301,7 +1320,7 @@ tela.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.dat
   K={nome,idade,nac:c.n,sc:c.c,pos:+$v('kp').value,att:Array(10).fill(50),pts:20,xp:0,conf:50,ano:S.y,club:null,h:{},sel:{j:0,g:0,a:0,t:[]},ind:[],props:[],log:[],br:brasil(),craques:[],av:avLe()};
   const l=li?paises().find(l=>l.pais==LG[li-1].n):paises().find(l=>l.div=='C');K.club=[...l.t].sort((a,b)=>a.s-b.s)[rnd(0,2)].n;novaTemp();reg();novaMeta();aba='jogador';vis=null}
  else if(j=='aba'){aba=b.dataset.v;tela.scrollTop=0}
- else if(j=='um'){if(modo)return botao();const m=proximoMeu(),ano=K.ano;let virou=false;const alvo=m?m.d:364;while(!virou&&K.day<=alvo&&K.ano==ano)virou=passaDia();gr();ver();if(virou)gala();return}
+ else if(j=='um'){if(modo)return botao();const m=buscaMeu();let virou=!m;while(!virou&&K.day<=m.d)virou=passaDia();gr();ver();if(virou)gala();return}
  else if(j=='ate'||j=='dia'){const alvo=j=='dia'?i-1:doAno(ate);let virou=false;while(!K.fim&&!virou&&K.day<=alvo)virou=passaDia();gr();ver();if(virou)gala();return}
  else if(j=='real')return realista();
  else if(j=='pt'){const c=custo(K.att[i]);if(K.pts>=c&&K.att[i]<99){K.pts-=c;K.att[i]++}}
@@ -1479,9 +1498,9 @@ function verT(){tt.className='tv';let o=bt('sair','‹ Menu');
    o+=(px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>')+`<p><label>Como jogar<br><select id="tsim">${op(['Simulação rápida','Simulação de botãozinho'],simT)}</select></label></p><details><summary>⏩ Simular vários dias</summary><p><input id="td" type="date" value="${ateT&&ateT>=iso(K.day)?ateT:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`+clubeT()}
   else o+=abaT=='rank'?rankHtml():abaT=='jornal'?jornalT():abaT=='elenco'?elencoHtml():abaT=='cal'?calendario():abaT=='tab'?tabelas():mercadoHtml();
   o+=`<div class="jogar">${bt('um','▶ Jogar próxima partida','class="p"')}</div>`}
- tt.innerHTML=o;tt.style.display='block'}
-function proximaT(){const m=proximoMeu(),ano=K.ano;
- if(!m){while(!passaDia());gr();verT();return gala()}
+ tt.innerHTML=o;tt.style.display='block';mostraFases()}
+function proximaT(){const m=buscaMeu(),ano=K.ano;
+ if(!m){gr();verT();return gala()}
  while(K.day<m.d)if(passaDia())break;
  if(K.ano!=ano){gr();verT();return gala()}
  if(!simT){const virou=passaDia();gr();verT();if(virou)gala();return}
@@ -1686,7 +1705,7 @@ const abre=()=>{let i=0;const d=document.createElement('div');d.id='tutx';d.styl
 const fim=()=>{try{localStorage.setItem('tut','1')}catch(e){}d.remove()};
 const v=()=>{d.innerHTML=`<p><small>${i+1} de ${P.length}</small></p><h2>${P[i][0]}</h2><p>${P[i][1]}</p><p><button class="p" id="tp" style="width:100%">${i<P.length-1?'Próximo':'Começar a jogar'}</button></p>${i?'<p><button class="p" id="ta" style="width:100%">Voltar</button></p>':''}<p><button id="tf" style="width:100%">Pular tutorial</button></p>`;d.scrollTop=0;
 d.querySelector('#tp').onclick=()=>{if(++i<P.length)v();else fim()};d.querySelector('#tf').onclick=fim;if(i)d.querySelector('#ta').onclick=()=>{i--;v()}};v()};
-const poe=()=>{const k=document.getElementById('onl');if(k&&!document.getElementById('btut')){const x=document.createElement('button');x.id='btut';x.className='p';x.textContent='❓ Tutorial · versão 7';x.style.cssText='grid-column:1/-1;width:100%';x.onclick=abre;k.after(x)}};
+const poe=()=>{const k=document.getElementById('onl');if(k&&!document.getElementById('btut')){const x=document.createElement('button');x.id='btut';x.className='p';x.textContent='❓ Tutorial · versão 8';x.style.cssText='grid-column:1/-1;width:100%';x.onclick=abre;k.after(x)}};
 new MutationObserver(poe).observe(document.body,{childList:true,subtree:true});poe();
 let visto;try{visto=localStorage.getItem('tut')}catch(e){}if(!visto)abre()}
 </script>
