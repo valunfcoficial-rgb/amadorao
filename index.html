@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>window.VERSAO_JOGO=34</script>
 <title>Simulador do Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -24,10 +25,12 @@ p{margin:4px 0}small{color:var(--m)}
 .br{display:flex;gap:8px;overflow-x:auto}.br>div{min-width:175px;display:flex;flex-direction:column;justify-content:space-around}.k{background:var(--s);border:1px solid var(--l);padding:6px;margin:4px 0}a{cursor:pointer;text-decoration:underline}input{font:inherit;width:90px;padding:8px}summary{padding:5px;cursor:pointer}
 
 h1{display:flex;justify-content:space-between;align-items:center}
-#novidades{max-width:340px;width:88%;max-height:80vh;border:2px solid #0b6b3a;border-radius:16px;padding:16px;background:#fff;color:#111}
-html[data-theme="dark"] #novidades{background:#1c2420;color:#eee}
+#j,#t,#mt,#d,#re,#modo,#sv,#rs{display:none!important}
+#perso,#ajustes,#torneio,#novidades{max-width:340px;width:88%;max-height:80vh;border:2px solid #0b6b3a;border-radius:16px;padding:16px;background:#fff;color:#111}
+html[data-theme="dark"] #perso,html[data-theme="dark"] #ajustes,html[data-theme="dark"] #torneio,html[data-theme="dark"] #novidades{background:#1c2420;color:#eee}
 #novidades::backdrop{background:rgba(0,0,0,.6)}
-#tema,#novid{font-style:normal;font-size:13px;padding:6px 10px;border-radius:20px}
+#tema{display:none}
+#cfg,#tema,#novid{font-style:normal;font-size:13px;padding:6px 10px;border-radius:20px}
 #acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 #acoes button{padding:13px 8px}#acoes #kj,#acoes #ktec{grid-column:1/-1}
 #mais{margin:8px 0;border:1px solid var(--l);border-radius:8px;background:var(--s);padding:2px 8px}
@@ -46,7 +49,7 @@ html[data-theme="dark"] #novidades{background:#1c2420;color:#eee}
 #adm input{min-height:44px;font-size:1rem}#adm button{min-height:44px}
 .num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.num div{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:10px 4px;text-align:center;font-size:.75rem}.num b{display:block;font-size:2rem;color:var(--g)}
 </style></head><body><main>
-<h1>Amadorão <button id="tema" type="button"></button> <button id="novid" type="button">🆕 O que há de novo</button></h1>
+<h1>Amadorão <button id="tema" type="button"></button> <button id="cfg" type="button" aria-label="Configurações">⚙️</button> <button id="novid" type="button">🆕 O que há de novo</button></h1>
 <p id="st"></p>
 <div class="r"><button class="p" id="j">Próximo jogo</button><button id="mt">Próximo do meu time</button><button class="p" id="t">Simular temporada</button><button id="d">Simular 10</button><button class="p" id="re">Temporada realista (1 min)</button></div>
 <div class="r"><button id="me" class="p">Criar meu time</button><button id="sv">Salvar temporada</button><button id="rs">Recomeçar</button></div>
@@ -252,7 +255,7 @@ const classico=g=>[['Kimimame','Palmeiras'],['Kimimame','(JV)Palmeiras'],['Palme
 function rotulos(){const w=document.createTreeWalker(document.querySelector('main'),4);let n;while(n=w.nextNode())n.nodeValue=n.nodeValue.replace(/Supercopa do Brasil/g,'Supercopa Amadora').replace(/Copa do Brasil/g,'Copa Amadora').replace(/(?<!Amadorão )Série ([ABCD])/g,'Amadorão Série $1')}
 function draw(){
  $('st').innerHTML=`Temporada ${S.y}${gen?' em andamento':''}`;
- $('tabs').innerHTML=['Jogos','Competições','Times','Transferências','História','Amistoso'].map(n=>`<button aria-pressed="${n==tab}" data-t="${n}">${n}</button>`).join('');
+ $('tabs').innerHTML=['Times','Amistoso'].map(n=>`<button aria-pressed="${n==tab}" data-t="${n}">${n}</button>`).join('');
  let o='';
  if(tab=='Jogos')o=log.map(g=>g.txt?`<p><b>${g.txt}</b></p>`:`<p><small>${g.c}${classico(g)?' (clássico)':''}</small><br>${nome(g.a)} <b>${g.x} x ${g.y}</b> ${nome(g.b)}</p>`).join('')||'<p>Toque em “Próximo jogo” ou “Simular temporada”.</p>';
  if(tab=='Competições')o=competicao();
@@ -584,6 +587,7 @@ function acaba(id,champ){const c=K.w.c[id];c.fim=true;c.champ=champ;c.dt=[];
 function avancaComp(id,hoje){const c=K.w.c[id];if(c.fim||K.w.m.some(m=>m.c==id&&m.x==null))return;
  const tab=c.g.map((_,i)=>tabelaDe(id,i).map(e=>e.n));
  if(c.t=='liga')return acaba(id,tab[0][0]);
+ if(c.t=='rep')return segueRepesca(id);
  if(c.t=='copa'||c.fase!='grupos'&&c.t!='inter'&&c.t!='elim')return segueMata(id);
  if(c.t=='eur'){ if(c.fase=='grupos'){c.pos=tab[0];const m=tab[0].slice(8,24);return chave(id,m.slice(0,8).map((a,i)=>[a,m[15-i]]),'Playoff',true)}}
  if(c.t=='lib'){const w=tab.map(g=>g[0]),s=tab.map(g=>g[1]);return chave(id,w.map((a,i)=>[a,s[(i+1)%8]]),'Oitavas',true)}
@@ -604,21 +608,32 @@ function fimElim(id,tab){const c=K.w.c[id];
  if(c.turno==1){K.turnoS=Object.fromEntries(tabelaDe(id,0).map(e=>[e.n,e]));c.fim=true;return}
  if(c.fase=='grupos'){const q=[],rep=[];for(const g of tab){q.push(...g.slice(0,c.v));rep.push(...g.slice(c.v,c.v+c.r))}
   K.q[c.cont]=q;K.rep[c.cont]=rep;c.fim=true;
+  if(c.mundial&&c.cont!='U'&&K.w.c.filter(x=>x.t=='elim'&&x.mundial&&x.cont!='U').every(x=>x.fim))repescaMundo();
   if(c.mundial&&c.cont=='U'){c.fim=false;c.fase='repU';const o=[...rep].sort((a,b)=>str_(b,1)-str_(a,1));c.dt=[327,331];return chave(id,o.slice(0,4).map((a,i)=>[a,o[7-i]]),'Repescagem')}
   if(c.cont==nac().c)diz(`Eliminatórias encerradas: ${K.nac} ${q.includes(K.nac)?'está classificado':rep.includes(K.nac)?'vai para a repescagem':'ficou fora'}`);return}
  K.q.U.push(...vencedores(id,'Repescagem'));c.fim=true}
+/* quem ficou no amarelo fora da Europa joga mata-mata até sobrarem os 2 das vagas; os mais fortes folgam */
+function repescaMundo(){const l=['S','N','F','A','O'].flatMap(c=>K.rep[c]||[]);if(l.length<2||K.w.c.some(c=>c.t=='rep'))return;
+ const id=novaComp({n:'Repescagem intercontinental',t:'rep',cont:l.includes(K.nac)?nac().c:undefined,sel:1,cor:COR.sel,semTaca:1,fase:'',dt:[],vivos:l,rodada:0});
+ K.w.c[id].g=[{n:'',t:l}];rodadaRepesca(id)}
+function rodadaRepesca(id){const c=K.w.c[id],v=[...c.vivos].sort((a,b)=>str_(b,1)-str_(a,1)),j=Math.min(v.length>>1,v.length-2);
+ if(j<1){K.repW=v;c.fim=true;c.dt=[];diz(`Repescagem encerrada: ${v.join(' e ')} na Copa do Mundo`);return}
+ const joga=v.slice(-2*j);c.folga=v.slice(0,-2*j);c.dt=[[327,331,334][c.rodada]??335];c.rodada++;
+ chave(id,joga.slice(0,j).map((a,i)=>[a,joga[2*j-1-i]]),`Repescagem · rodada ${c.rodada}`)}
+function segueRepesca(id){const c=K.w.c[id];c.vivos=[...c.folga,...vencedores(id,c.fase)];rodadaRepesca(id)}
 function grupoNac(times,tam){const o=[...times].sort((a,b)=>str_(b,1)-str_(a,1)),ng=tam,g=Array.from({length:ng},(_,i)=>({n:'Grupo '+'ABCDEFGHIJKL'[i],t:[]}));
  for(let p=0;p<o.length;p+=ng)mix(o.slice(p,p+ng)).forEach((n,i)=>g[i].t.push(n));return g}
 const porForca=(cont,n)=>NAC.filter(x=>x.c==cont).map(t=>({t:t.n,v:t.s+R()*10})).sort((a,b)=>b.v-a.v).slice(0,n).map(e=>e.t);
 function criaSelecoes(){const y=K.ano%4;
  if(y==1||y==3){const mundial=y==1;
-  for(const cont in CONF){if(cont=='S'&&!mundial&&K.turnoS)continue;
-   const reg_=REGRA[cont],times=NAC.filter(x=>x.c==cont).map(x=>x.n),turno=cont=='S'?(mundial?2:1):0;
-   const wc=cont=='S'||mundial;
+  K.turnoS=null;delete K.repW;
+  for(const cont in CONF){if(cont=='S'&&!mundial)continue;
+   const reg_=REGRA[cont],times=NAC.filter(x=>x.c==cont).map(x=>x.n),turno=0;
+   const wc=mundial;
    const id=novaComp({n:`Eliminatórias ${wc?'da Copa do Mundo':'da '+INTL[cont]} (${CONF[cont]})`,t:'elim',cont,sel:1,cor:COR.sel,semTaca:1,fase:'grupos',v:reg_.v,r:reg_.r,turno:turno==1?1:0,mundial:wc,base:turno==2?K.turnoS:null});
    const g=reg_.g==1?[{n:'',t:times}]:grupoNac(times,reg_.g);
-   const d=[81,85,246,250,279,283,315,319,88,161,165,171,176,181];
-   const unico=times.length>6&&reg_.g==1||cont=='S';
+   const d=[81,85,246,250,279,283,315,319,88,161,165,171,176,181,92,254,287,323];
+   const unico=times.length>6&&reg_.g==1&&cont!='S';
    const c=K.w.c[id];c.g=g;
    g.forEach((gr_,gi)=>{let r=rodadas(gr_.t);if(cont=='S'&&turno==2)r=r.map(x=>x.map(([a,b])=>[b,a]));else if(!unico)r=[...r,...r.map(x=>x.map(([a,b])=>[b,a]))];
     const ds=[...d.slice(0,r.length)].sort((a,b)=>a-b);r.forEach((js,i)=>js.forEach(([a,b])=>nj(id,ds[i],gr_.n||`Rodada ${i+1}`,a,b,{g:gi})))})}}
@@ -632,7 +647,7 @@ function criaSelecoes(){const y=K.ano%4;
   K.q={};K.turnoS=null}
  else{let t=[];for(const c of ['U','F','A','S','N','O']){const vagas={U:16,F:9,A:8,S:6,N:6,O:1}[c];t.push(...(K.q[c]?.slice(0,vagas)||porForca(c,vagas)))}
   let rep=['S','N','F','A','O'].flatMap(c=>K.rep[c]||porForca(c,c=='N'?4:2).slice(-(c=='N'?2:1)));
-  t.push(...mix(rep.filter(n=>!t.includes(n))).sort((a,b)=>str_(b,1)+R()*15-str_(a,1)).slice(0,2));
+  t.push(...(K.repW||mix(rep.filter(n=>!t.includes(n))).sort((a,b)=>str_(b,1)+R()*15-str_(a,1)).slice(0,2)));delete K.repW;
   for(const x of porForca('U',22).concat(NAC.map(n=>n.n))){if(t.length>=48)break;if(!t.includes(x))t.push(x)}
   t=t.slice(0,48);diz(`Repescagem encerrada: ${K.nac} ${t.includes(K.nac)?'está na':'ficou fora da'} Copa do Mundo`);
   const id=novaComp({n:'Copa do Mundo',t:'grp',sel:1,cor:COR.mundo,fase:'grupos',passam:32,dt:[178,182,186,190,196]});
@@ -704,7 +719,34 @@ function criaClubes(){
  const asia=[...ligaDe('A'),...EXTRA_AS.map(t=>t.n)];
  cont('AFC Champions Elite','A',16,asia,8,false);cont('AFC Champions Two','A',16,asia,8,true);cont('AFC Challenge League','A',8,asia,4,true);
  cont('Champions Cup da Concacaf','N',16,ligaDe('N'),8,true);cont('Champions League Africana','F',16,ligaDe('F'),8,true);cont('Champions League da Oceania','O',8,ligaDe('O'),4,true);
+ if(K.ano%4==1)superMundial({S:sam,U:europa,A:asia,F:ligaDe('F'),N:ligaDe('N'),O:ligaDe('O')});
  novaComp({n:'Intercontinental',t:'inter',cor:COR.inter,fase:'espera'});}
+/* ===== SUPER MUNDIAL DE CLUBES: a cada 4 anos, um antes da Copa do Mundo, com o método da FIFA ===== */
+const SM='Super Mundial de Clubes';
+const SM_CONF={S:['Libertadores',6],U:['Champions League',12],A:['AFC Champions Elite',4],F:['Champions League Africana',4],N:['Champions Cup da Concacaf',4],O:['Champions League da Oceania',1]};
+/* guarda o ano: campeão continental e pontos do ranking (3 vitória, 1 empate, 3 por fase avançada) */
+function smGuarda(){const r={};for(const [cf,[nome]] of Object.entries(SM_CONF)){const id=K.w.c.findIndex(c=>c.n==nome);if(id<0)continue;const pts={},fases={};
+  for(const m of K.w.m)if(m.c==id&&m.x!=null){for(const [t,f,g] of [[m.a,m.x,m.y],[m.b,m.y,m.x]]){pts[t]=(pts[t]||0)+(f>g?3:f==g?1:0);if(m.ko)(fases[t]??=new Set()).add(m.f)}}
+  for(const t in fases)pts[t]+=3*fases[t].size;r[cf]={campeao:K.w.c[id].champ,pts}}
+ (K.sm??={})[K.ano]=r;for(const a in K.sm)if(a<K.ano-4)delete K.sm[a]}
+function superMundial(pools){const pais={};for(const l of paises())for(const t of l.t)pais[t.n]=l.pais;
+ const dentro=[],anos=[1,2,3,4].map(i=>K.sm?.[K.ano-i]).filter(Boolean),porPais={},existe=t=>t&&K.w.s[t]!=null&&!dentro.includes(t);
+ const entra=t=>{dentro.push(t);porPais[pais[t]]=(porPais[pais[t]]||0)+1};
+ for(const [cf,[,vagas]] of Object.entries(SM_CONF)){let n=0;
+  /* 1º os campeões dos 4 anos (entram mesmo passando de 2 por país) */
+  for(const a of anos){const t=a[cf]?.campeao;if(n<vagas&&existe(t)){entra(t);n++}}
+  /* depois o ranking do período, com no máximo 2 clubes por país */
+  const rk={};for(const a of anos)for(const [t,v] of Object.entries(a[cf]?.pts||{}))rk[t]=(rk[t]||0)+v;
+  const fila=[...Object.keys(rk).sort((a,b)=>rk[b]-rk[a]||K.w.s[b]-K.w.s[a]),...ordF(pools[cf]||[])];
+  for(const t of fila)if(n<vagas&&existe(t)&&(porPais[pais[t]]||0)<2){entra(t);n++}
+  for(const t of fila)if(n<vagas&&existe(t)){entra(t);n++}}
+ /* vaga do país-sede */
+ const sede=['Brasil','EUA','Espanha'][Math.floor(K.ano/4)%3],daSede=[...(K.class?.[sede=='Brasil'?BRD.A:'Liga '+sede]||[]),...ordF(Object.keys(pais).filter(t=>pais[t]==sede&&K.w.s[t]!=null))];
+ const h=daSede.find(existe);if(h)entra(h);
+ for(const t of ordF(Object.keys(pais).filter(t=>K.w.s[t]!=null))){if(dentro.length>=32)break;if(existe(t))entra(t)}
+ const id=novaComp({n:SM,t:'grp',cor:'#0f766e',fase:'grupos',passam:16,ida:false}),l=mix(dentro.slice(0,32));
+ fasePontos(id,Array.from({length:8},(_,i)=>({n:'Grupo '+'ABCDEFGH'[i],t:l.slice(i*4,i*4+4)})),[165,169,173],0);
+ K.w.c[id].dt=[178,183,189,196];K.w.c[id].sede=sede}
 /* Intercontinental no formato real */
 const campeao=n=>K.w.c.find(c=>c.n==n)?.champ;
 function fimInter(id,hoje){const c=K.w.c[id];
@@ -721,7 +763,7 @@ const meuJogo=m=>K.w.c[m.c].sel?m.a==K.nac||m.b==K.nac:!!K.club&&(m.a==K.club||m
 const eu=m=>!K.tec&&meuJogo(m)&&(!K.w.c[m.c].sel||convocado())&&!motivo(m);
 function placar_(a,b,neutro,sel){const fa=str_(a,sel),fb=str_(b,sel),d=Math.max(-1.3,Math.min(1.3,(fa-fb)/17)),h=neutro?0:.12;
  return[gols(1.3*Math.exp(d+h)),gols(1.3*Math.exp(-d-h))]}
-const titular=m=>R()<Math.max(.15,Math.min(.96,.65+(ovr()-str_(K.w.c[m.c].sel?K.nac:K.club,K.w.c[m.c].sel))/22+(K.conf-50)/100-Math.max(0,70-ex().en)/120));
+const titular=m=>!(K.castigo>K.ano*400+K.day)&&R()<Math.max(.15,Math.min(.96,.65+(ovr()-str_(K.w.c[m.c].sel?K.nac:K.club,K.w.c[m.c].sel))/22+(K.conf-50)/100-Math.max(0,70-ex().en)/120));
 function fecha(m,x,y){fecha_(m,x,y);if(K.tec&&meuJogo(m)){anotaTec(m);if(K.w.c[m.c].t=='inter')faseInter(m)}}
 function fecha_(m,x,y){m.x=x;m.y=y;if(!m.ko)return;
  if(m.leg==1)return;
@@ -772,7 +814,7 @@ const NOMES_C=()=>pick(lista_('Lucas,Matheus,Kylian,Erling,Jude,Lamine,Pedri,Vin
 function craque(jovem,gk){const t=pick(paises().filter(l=>TOP5.includes(l.pais)).flatMap(l=>[...l.t].sort((a,b)=>b.s-a.s).slice(0,6)));
  return{n:NOMES_C(),club:t.n,idade:jovem?rnd(17,20):rnd(21,32),pos:gk?0:pick([4,4,5,5,6,6,2]),ovr:jovem?rnd(72,86):rnd(82,93)}}
 const titulosDe=(clube,pais)=>K.w.c.filter(c=>!c.semTaca&&(c.sel?c.champ==pais:c.champ==clube));
-const PESO={'Champions League':22,'Copa do Mundo':28,Eurocopa:16,'Copa América':16,Libertadores:12,Intercontinental:6,'Liga Europa':7,'Conference League':4};
+const PESO={'Champions League':22,'Copa do Mundo':28,Eurocopa:16,'Copa América':16,Libertadores:12,'Super Mundial de Clubes':18,Intercontinental:6,'Liga Europa':7,'Conference League':4};
 const pesoT=c=>c.uf?2:PESO[c.n]??(c.t=='liga'?(TOP5.includes(c.pais)?10:5):c.t=='grp'?7:2);
 const nota_=(p)=>p.g*.9+p.a*.55+(p.pos==0?p.cs*.55:p.pos<4?p.cs*.3:0)+p.ovr*.5+titulosDe(p.club,p.nac).reduce((s,c)=>s+pesoT(c),0);
 function premios(){
@@ -807,9 +849,9 @@ function premios(){
  diz(`Bola de Ouro ${K.ano}: ${o.p.n}`);
  K.craques.forEach(p=>{p.idade++;p.ovr=Math.max(70,Math.min(95,p.ovr+(p.idade<26?rnd(0,3):p.idade>31?-rnd(1,3):rnd(-1,1))))});
  K.craques=K.craques.filter(p=>p.idade<36&&R()<.93);
- const joguei=K.w.m.filter(m=>m.x!=null&&meuJogo(m)&&(!K.w.c[m.c].sel||K.w.c[m.c].joguei)).map(m=>K.w.c[m.c].n),comps=[...new Set([...joguei,...K.ganhei])].map(n=>[n,K.ganhei.includes(n)]);
+ const joguei=K.w.m.filter(m=>m.x!=null&&meuJogo(m)&&(!K.w.c[m.c].sel||K.w.c[m.c].joguei)).map(m=>K.w.c[m.c].n),vaga=n=>K.w.c.some(c=>c.n==n&&(c.t=='elim'&&K.q?.[c.cont]?.includes(K.nac)||c.t=='rep'&&K.repW?.includes(K.nac))),comps=[...new Set([...joguei,...K.ganhei])].map(n=>[n,K.ganhei.includes(n),vaga(n)]);
  K.gala={ano:K.ano,r,comps};(K.galas??=[]).unshift(K.gala);K.galas.length=Math.min(12,K.galas.length)}
-function fimAno(){premios();if(!K.tec)fimContrato();
+function fimAno(){smGuarda();lendaAno();premios();if(!K.tec)fimContrato();
  /* guarda classificações para as vagas do ano seguinte */
  K.class={};K.copas={};K.sup={};
  K.w.c.forEach((c,i)=>{if(c.t=='liga')K.class[c.n]=tabelaDe(i,0).map(e=>e.n);if(c.cor==COR.copa)K.copas[c.pais]=c.champ});
@@ -1230,13 +1272,13 @@ const taca=(n,tam)=>{const [f,m,l]=tacaDe(n);return trofeuSVG(f,m,tam,l)};
 const TROFEU=new Proxy({},{get:(o,t)=>trofeuSVG(t,'ouro',0,'','x="50" y="-38" width="100" height="108"')});
 /* ===== SALA DE TROFÉUS DO TREINADOR ===== */
 function galeria(){const P=Object.keys(PAISES),g=(t,l)=>`<h4>${t}</h4><div class="prat">${l.map(n=>`<div>${taca(n,70)}<b>${n}</b></div>`).join('')}</div>`;
- return `<details><summary>🖼️ Ver todas as taças do mundo</summary>${g('Seleções',PROPRIOS.slice(0,7).map(x=>x[0]==='Copa Africana'?INTL.F:x[0]))}${g('Continentais de clubes',['Libertadores','Sul-Americana','Recopa','Champions League','Liga Europa','Conference League','AFC Champions Elite','AFC Champions Two','AFC Challenge League','Champions Cup da Concacaf','Champions League Africana','Champions League da Oceania','Intercontinental'])}${g('Estaduais do Amadorão',ESTADUAIS)}${g('Ligas',P.map(n=>'Liga '+n))}${g('Copas nacionais',P.map(n=>'Copa '+n))}${g('Supercopas',P.map(n=>'Supercopa '+n))}</details>`}
+ return `<details><summary>🖼️ Ver todas as taças do mundo</summary>${g('Seleções',PROPRIOS.slice(0,7).map(x=>x[0]==='Copa Africana'?INTL.F:x[0]))}${g('Continentais de clubes',['Libertadores','Sul-Americana','Recopa','Champions League','Liga Europa','Conference League','AFC Champions Elite','AFC Champions Two','AFC Challenge League','Champions Cup da Concacaf','Champions League Africana','Champions League da Oceania','Intercontinental','Super Mundial de Clubes'])}${g('Estaduais do Amadorão',ESTADUAIS)}${g('Ligas',P.map(n=>'Liga '+n))}${g('Copas nacionais',P.map(n=>'Copa '+n))}${g('Supercopas',P.map(n=>'Supercopa '+n))}</details>`}
 function salaT(){const l=[];
  if(K.club){for(const h of K.hist)for(const t of h.t)l.push([t,h.ano]);for(const t of K.ganhei)l.push([t,K.ano])}
  else for(const s of K.sel.t){const m=/^(.*) (\d{4})$/.exec(s);if(m)l.push([m[1],+m[2]])}
  const por={};for(const [n,a] of l)(por[n]??=[]).push(a);
  const ind=K.ind.filter(x=>x.startsWith('Melhor treinador')).map(x=>x.slice(-4));
- const item=(svg,n,anos,tem)=>`<div ${tem?'':'style="opacity:.28;filter:grayscale(1)"'}>${svg}<b>${n}${anos.length>1?' ×'+anos.length:''}</b><small>${tem?[...anos].sort().join(', '):'por conquistar'}</small></div>`;
+ const item=(svg,n,anos,tem)=>tem?`<div>${quadro(`<span>${svg}</span>`,n,anos)}</div>`:`<div style="opacity:.28;filter:grayscale(1)">${svg}<b>${n}</b><small>por conquistar</small></div>`;
  const faltam=(K.club?[...Object.keys(PREMIO),'Copa da Liga Amadora','Recopa',ESTADUAIS[K.uf?.[K.club]]].filter(Boolean):['Copa do Mundo','Copa América']).filter(n=>!por[n]);
  return `<h3>Sala de troféus (${l.length+ind.length})</h3><div class="prat">${item(trofeuSVG('prancheta','ouro',76),'Melhor treinador do mundo',ind,ind.length>0)}${Object.entries(por).map(([n,a])=>item(taca(n,76),n,a,true)).join('')}</div>${faltam.length?`<h3>Falta ganhar</h3><div class="prat">${faltam.map(n=>item(taca(n,76),n,[],false)).join('')}</div>`:''}${galeria()}`}
 function boneco(a,camisa,trofeu,tam=230){const sobe=trofeu?'<animate attributeName="d" dur="1.2s" begin="indefinite" fill="freeze"/>':'';
@@ -1265,14 +1307,14 @@ function gala(){if(K?.fases?.length){K.galaDepois=1;gr();return mostraFases()}co
  const palco='<div class="luz e"></div><div class="luz d"></div>';
  const chuva=n=>Array.from({length:n},()=>`<i class="cf" style="left:${R()*100}%;background:${pick(['#ffd83d','#fff','#e2a900','#3d8bfd','#28c76f','#ff5c7a'])};animation-duration:${2+R()*3}s;animation-delay:${R()*2}s"></i>`).join('');
  const fogos=()=>Array.from({length:4},(_,k)=>`<div class="fogo" style="left:${[15,80,25,72][k]}%;top:${[14,20,72,65][k]}%">${Array.from({length:12},(_,j)=>`<i style="--a:${j*30}deg;animation-delay:${k*.45}s;background:${['#ffd83d','#ff5c7a','#3d8bfd','#28c76f'][k]}"></i>`).join('')}</div>`).join('');
- const tela_=(h,texto,acao)=>{clearTimeout(tm);d.innerHTML=palco+h+`<button class="p">${texto}</button>`;d.querySelector('button').onclick=acao};
+ const tela_=(h,texto,acao,semPular)=>{clearTimeout(tm);d.innerHTML=palco+h+`<button class="p">${texto}</button>`+(semPular?'':'<button class="pula" style="margin-top:8px">⏭️ Pular premiação</button>');d.querySelector('button').onclick=acao;const pl=d.querySelector('.pula');if(pl)pl.onclick=()=>resumo()};
  const pontos=()=>`<div class="pts">${g.r.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}</div>`;
  const suspense=()=>{const x=g.r[i];tela_(`${pontos()}<small>Premiação ${g.ano}</small><div class="env">✉️</div><h2>${x.t}</h2><p class="in">E o prêmio vai para…</p>`,'Revelar',revela);tm=setTimeout(revela,x.ouro?3200:2000)};
  const revela=()=>{const x=g.r[i],tipo={'📋':'prancheta','🌟':'estrela','🧤':'luva','👟':'chuteira','🏆':'bola'}[x.i],av=x.eu==1?K.av:avDe(x.n),camisa=x.i=='📋'?'#1f2937':x.eu==1?cor(K.club||K.nac):cor(x.cl||x.n);
   tela_(`<div class="flash"></div>${chuva(x.ouro?90:x.eu?60:24)}${x.ouro?fogos():''}${pontos()}<div class="ic ${x.ouro?'ouro':''}">${boneco(av,camisa,tipo)}</div><h2>${x.t}</h2><div class="nm">${x.n}${x.eu?' ⭐':''}</div><p class="in">${x.s}${x.eu==1?'<br><b>É teu!</b>':x.eu==2?`<br><b>${K.tec?'É teu!':'É o teu treinador!'}</b>`:''}</p>${x.top?`<div class="podio">${[1,0,2].filter(j=>x.top[j]).map(j=>`<div class="p${j}" style="animation-delay:${1.6+(2-j)*.35}s"><small>${x.top[j][0]}<br>${x.top[j][1]} pts</small><b>${j+1}º</b></div>`).join('')}</div>`:''}`,i<g.r.length-1?'Próximo prêmio':'Ver resumo',()=>{if(++i<g.r.length)suspense();else if(g.r.some(y=>y.ouro&&y.eu==1)&&bolas()%5==0)goat();else if(g.r.some(y=>y.ouro&&y.eu==1)&&bolas()==7)tela_(`<div style="font-size:140px">👽</div><h2>TROFÉU ALIEN</h2><p class="in">7 Bolas de Ouro. Você é de outro planeta!</p>`,'Ver resumo',resumo);else resumo()})};
  const goat=()=>tela_(`${chuva(110)}${fogos()}<div class="ic ouro cabra">${CABRA.replace('width="56" height="56"','width="170" height="170"')}</div><h2>GOAT</h2><div class="nm">${K.nome}</div><p class="in">${bolas()} Bolas de Ouro. O maior de todos!</p>`,'Ver resumo',resumo);
- const resumo=()=>tela_(`<h2>Premiados de ${g.ano}</h2><div class="res">${g.r.map((x,k)=>`<p style="animation-delay:${k*.15}s" class="${x.eu?'meu':''}">${trofeuSVG(premioDe(x.t),'ouro',44)}<br><small>${x.t}</small><br><b>${x.n}</b></p>`).join('')}</div>`,g.comps?.length?'Ver minhas competições':'Fechar',()=>g.comps?.length?minhas():d.remove());
- const minhas=()=>tela_(`<h2>Tuas competições em ${g.ano}</h2><div class="res">${g.comps.map(([n,v],k)=>`<p style="animation-delay:${k*.15}s" class="${v?'meu':''}">${v?taca(n,44)+'<br>':'❌ '}<b>${n}</b></p>`).join('')}</div><small>🏆 ${g.comps.filter(c=>c[1]).length} de ${g.comps.length} conquistadas</small>`,'Fechar',()=>d.remove());
+ const resumo=()=>tela_(`<h2>Premiados de ${g.ano}</h2><div class="res">${g.r.map((x,k)=>`<p style="animation-delay:${k*.15}s" class="${x.eu?'meu':''}">${trofeuSVG(premioDe(x.t),'ouro',44)}<br><small>${x.t}</small><br><b>${x.n}</b></p>`).join('')}</div>`,g.comps?.length?'Ver minhas competições':'Fechar',()=>g.comps?.length?minhas():d.remove(),1);
+ const minhas=()=>tela_(`<h2>Tuas competições em ${g.ano}</h2><div class="res">${g.comps.map(([n,v,q],k)=>`<p style="animation-delay:${k*.15}s" class="${v?'meu':''}">${v?taca(n,44)+'<br>':q?'✅ ':'❌ '}<b>${n}</b></p>`).join('')}</div><small>🏆 ${g.comps.filter(c=>c[1]).length} de ${g.comps.length} conquistadas</small>`,'Fechar',()=>d.remove(),1);
  suspense()}
 let ate='',modo=2,aba='jogador',vis=null,abreAv=false;
 const op=(l,s)=>l.map((x,i)=>`<option value="${i}" ${i==s?'selected':''}>${x}</option>`).join('');
@@ -1293,7 +1335,7 @@ function calendario(){const meus=K.w.m.filter(meuJogo).map(m=>({d:m.d,h:cartao(m
  return o||'<p>Sem jogos.</p>'}
 function minhas(){const meu=K.club,l=meu&&minhaLiga(),ids=K.w.c.map((_,i)=>i),nc=nac().c;
  const joga=i=>{const c=K.w.c[i];return c.sel?c.g.some(g=>g.t.includes(K.nac))||c.cont==nc:!!meu&&(c.g.some(g=>g.t.includes(meu))||K.w.m.some(m=>m.c==i&&(m.a==meu||m.b==meu)))};
- const rel=i=>{const c=K.w.c[i];return joga(i)||l&&c.pais==l.pais||c.n=='Intercontinental'||c.n=='Copa do Mundo'};
+ const rel=i=>{const c=K.w.c[i];return joga(i)||l&&c.pais==l.pais||c.n=='Intercontinental'||c.n=='Copa do Mundo'||c.n==SM};
  const meusI=ids.filter(rel).sort((a,b)=>joga(b)-joga(a)||a-b);return{meusI,outros:ids.filter(i=>!rel(i))}}
 function tabHtml(id,gi){const c=K.w.c[id],t=tabelaDe(id,gi),meu=c.sel?K.nac:K.club;
  const zona=i=>{if(c.t=='liga'){let ac=0;for(const [q,n] of c.zon){ac+=q;if(i<ac)return corComp(n)}if(c.pais=='Brasil'){if(c.div!='A'&&i<4)return'#16a34a';if(c.div!='D'&&i>=t.length-4)return'#dc2626'}return''}
@@ -1317,7 +1359,7 @@ function tabelas(){const{meusI,outros}=minhas();if(vis==null||!K.w.c[vis])vis=me
  if(c.champ)o+=`<p style="text-align:center">${taca(c.n,90)}<br>🏆 Campeão: <b>${c.champ}</b></p>`;
  if(c.n=='Intercontinental'&&!K.w.m.some(m=>m.c==vis))return o+'<p>Começa em dezembro, depois de definidos os campeões continentais:</p><p>1ª fase: Oceania x África ou Ásia<br>2ª fase: África-Ásia-Pacífico e Derby das Américas<br>Semifinal: os dois vencedores<br>Final: contra o campeão europeu</p>';
  o+=chaves(vis);
- if(c.g.length&&c.t!='copa'&&c.t!='inter'){o+=`<p>${legenda(c)}</p>`;const meu=c.sel?K.nac:K.club,ord=c.g.map((_,i)=>i).sort((a,b)=>c.g[b].t.includes(meu)-c.g[a].t.includes(meu));o+=ord.map(i=>tabHtml(vis,i)).join('')}
+ if(c.g.length&&c.t!='copa'&&c.t!='inter'&&c.t!='rep'){o+=`<p>${legenda(c)}</p>`;const meu=c.sel?K.nac:K.club,ord=c.g.map((_,i)=>i).sort((a,b)=>c.g[b].t.includes(meu)-c.g[a].t.includes(meu));o+=ord.map(i=>tabHtml(vis,i)).join('')}
  return o}
 function transferencias(){const ab=janela(K.day);
  return `<p>Janela: <b class="${ab?'ab':'fe'}">${ab?'ABERTA':'FECHADA'}</b><br><small>Abre em janeiro e de julho a agosto. Quanto melhor teu overall e tua nota na temporada, maiores os times que aparecem.</small></p>`+
@@ -1352,10 +1394,11 @@ function ver(){migra();if(K){K.av??=avPadrao();if(!ex().meta)novaMeta()}tela.cla
  if(!K)o+=`<h3>Criar jogador</h3><p><input id="kn" placeholder="Nome" style="width:100%;box-sizing:border-box"></p><h3>Visual</h3><div id="avp" style="text-align:center">${boneco(avPadrao(),'#0b6b3a',null,180)}</div>${avForm(avPadrao())}<p>Nacionalidade <select id="kc">${op(NAC.map(x=>x.n),5)}</select></p><p>País onde começa <select id="kl">${op(['Amadorão',...LG.map(x=>x.n)],0)}</select></p><p>Posição <select id="kp">${op(POS,6)}</select></p><p>Idade <input id="ki" type="number" min="15" max="23" value="17"><br><small>Mínimo de idade: 15. Limite: 23.</small></p>${bt('novo','Continuar','class="p"')}`;
  else{const soma=K.att.reduce((a,b)=>a+b),falta=ovr()*10+5-soma,ab=janela(K.day),px=proximoMeu();
   o+=`<div class="topo"><div class="ovr">OVERALL<b>${ovr()}</b><small style="color:inherit">${falta} p/ subir</small></div><h3>${K.nome}, ${K.idade} anos</h3><small>${POS[K.pos]} · ${K.nac}<br>${K.club||'Sem clube'} · confiança ${Math.round(K.conf)}<br>${iso(K.day).split('-').reverse().join('/')} · ${K.st.j} jogos, ${K.st.g} gols, ${K.st.a} assist.</small><div style="clear:both"></div></div>`;
-  o+=`<nav class="nav">${[['jogador','🏠','Início'],['hab','💪','Treino'],['cal','📅','Agenda'],['tab','📊','Tabelas'],['transf','✍️','Propostas'],['cel','📱','Celular'],['prat','🏆','Prateleira'],['nums','🔢','Meus números'],['mais','☰','Mais']].map(([v,i,t])=>bt('aba',`<span>${i}${v=='transf'&&K.props.length?'❗':v=='hab'&&K.pts||v=='cel'&&tel().of?'❗':''}</span>${t}`,`data-v="${v}" aria-pressed="${aba==v}"`)).join('')}</nav>`;
-  if(aba=='jogador'){o+=K.fim?'<p>Carreira encerrada.</p>':(px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>')+`<p><label>Como jogar<br><select id="km">${op(['Simulação normal','Simulação de botãozinho','Jogar a partida'],modo)}</select></label></p><p><label>Duração da partida<br><select id="kdur">${[1,3,5].map(v=>`<option value="${v}" ${v==(ex().dur||3)?'selected':''}>${v} min</option>`).join('')}</select></label></p><details><summary>⏩ Simular vários dias</summary><p><input id="kd" type="date" value="${ate&&ate>=iso(K.day)?ate:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
+  o+=`<nav class="nav">${[['jogador','🏠','Início'],['hab','💪','Treino'],['cal','📅','Agenda'],['tab','📊','Tabelas'],['transf','✍️','Propostas'],['cel','📱','Celular'],['bal','🪩','Balada'],['prat','🏆','Prateleira'],['nums','🔢','Meus números'],['mais','☰','Mais']].map(([v,i,t])=>bt('aba',`<span>${i}${v=='transf'&&K.props.length?'❗':v=='hab'&&K.pts||v=='cel'&&tel().of?'❗':''}</span>${t}`,`data-v="${v}" aria-pressed="${aba==v}"`)).join('')}</nav>`;
+  if(aba=='jogador'){o+=lendaHtml()+eventoHtml();o+=K.fim?'<p>Carreira encerrada.</p>':(px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>')+`<p><label>Como jogar<br><select id="km">${op(['Simulação normal','Simulação de botãozinho','Jogar a partida'],modo)}</select></label></p><p><label>Duração da partida<br><select id="kdur">${[1,3,5].map(v=>`<option value="${v}" ${v==(ex().dur||3)?'selected':''}>${v} min</option>`).join('')}</select></label></p><details><summary>⏩ Simular vários dias</summary><p><input id="kd" type="date" value="${ate&&ate>=iso(K.day)?ate:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
    o+=telaFisico()+telaExtra()+`<details><summary>📰 Acontecimentos</summary>${K.log.map(x=>`<p><small>${x}</small></p>`).join('')}</details>`}
   if(aba=='cel'&&!K.fim)o+=telaTel();
+  if(aba=='bal'&&!K.fim)o+=baladaHtml();
   if(aba=='hab')o+=`<h3>Habilidades (${K.pts} pontos)</h3><p><small>Cada +1 custa 1 ponto; a partir de 70 custa 2; de 80, 3; de 90, 4.</small></p>`+AT[grupo(K.pos)].map((n,i)=>`<p>${n}: <b>${K.att[i]}</b> ${K.att[i]<99?bt('pt',`+1 (${custo(K.att[i])} pt)`,`data-i="${i}" ${K.pts<custo(K.att[i])?'disabled style="opacity:.4"':''}`):''}</p>`).join('');
   if(aba=='prat')o+=prateleira();if(aba=='nums')o+=meusNumeros();if(aba=='cal')o+=calendario();if(aba=='tab')o+=tabelas();
   if(aba=='transf')o+=`<p><b>Janela de transferências ${ab?'aberta':'fechada'}</b></p>`+transferencias();
@@ -1367,13 +1410,17 @@ const bolas=()=>K.ind.filter(x=>x.startsWith('1º na Bola de Ouro')).length;
 function meusNumeros(){const l=[...Object.entries(K.h),['Seleção '+K.nac,K.sel]].filter(([n,r])=>r.j),tot=k=>l.reduce((a,[n,r])=>a+r[k],0);
  const cx=(j,g,a)=>`<div class="num"><div><b>${g}</b>⚽ gols</div><div><b>${a}</b>🎯 assistências</div><div><b>${j}</b>👕 jogos</div></div>`;
  return `<h3>Temporada ${K.ano}</h3>`+cx(K.st.j,K.st.g,K.st.a)+'<h3>Carreira toda</h3>'+cx(tot('j'),tot('g'),tot('a'))+(l.length?'<h3>Por equipe</h3>'+l.map(([n,r])=>`<p><b>${n}</b><br>${r.g} gols · ${r.a} assistências · ${r.j} jogos</p>`).join(''):'')}
+/* prêmios iguais ficam num só quadro; tocar mostra quando foram ganhos */
+const quadro=(icone,nome,quando)=>`<details><summary style="list-style:none;cursor:pointer">${icone}<b>${nome}${quando.length>1?' ×'+quando.length:''}</b><small style="display:block">👆 ver quando</small></summary><small>${[...quando].sort((a,b)=>String(a).localeCompare(String(b),'pt',{numeric:true})).join('<br>')}</small></details>`;
+function junta(l){const m=new Map();for(const [icone,nome,q] of l){if(!m.has(nome))m.set(nome,[icone,nome,[]]);m.get(nome)[2].push(q)}return[...m.values()]}
+const semAno=t=>{const a=/\b(20\d\d)\b/.exec(t)?.[1];return[a?t.replace(a,'').replace(/\s+/g,' ').trim():t,a||'']};
 function prateleira(){
- const ind=K.ind.filter(x=>!/^([2-9]|10)º na Bola/.test(x)).map(x=>[trofeuSVG(premioDe(x),'ouro',64),x.replace(/^1º na /,'').replace(/ \(\d+ pts\)/,'')]),
-  eq=[...Object.entries(K.h),['Seleção '+K.nac,K.sel]].flatMap(([n,r])=>r.t.map(t=>[taca(t,64),t,n]));
+ const ind=K.ind.filter(x=>!/^([2-9]|10)º na Bola/.test(x)).map(x=>{const [n,a]=semAno(x.replace(/^1º na /,'').replace(/ \(\d+ pts\)/,''));return[trofeuSVG(premioDe(x),'ouro',64),n,a]}),
+  eq=[...Object.entries(K.h),['Seleção '+K.nac,K.sel]].flatMap(([clube,r])=>r.t.map(t=>{const [n,a]=semAno(t);return[taca(n,64),n,a+' · '+clube]}));
  for(let n=1;n<=Math.floor(bolas()/5);n++)ind.unshift([CABRA,'GOAT',(n*5)+' Bolas de Ouro']);
  if(bolas()>=7)ind.unshift(['👽','Troféu Alien','7 Bolas de Ouro']);
- const andar=(titulo,l,vazio)=>`<h3>${titulo} (${l.length})</h3><div class="prat">${l.length?l.map(([i,t,c])=>`<div><span>${i}</span><b>${t}</b>${c?`<small>${c}</small>`:''}</div>`).join(''):`<p>${vazio}</p>`}</div>`;
- return `<p><small>Bolas de Ouro: ${bolas()}. Próximo GOAT: ${bolas()%5}/5.</small></p>`+andar('Troféus individuais',ind,'Vazia por enquanto. Os prêmios individuais saem no fim do ano.')+andar('Troféus de equipe',eq,'Vazia por enquanto. Ganhe um campeonato para estrear a prateleira.')+galeria()}
+ const andar=(titulo,l,vazio)=>`<h3>${titulo} (${l.length})</h3><div class="prat">${l.length?junta(l).map(([i,t,q])=>`<div>${quadro(`<span>${i}</span>`,t,q)}</div>`).join(''):`<p>${vazio}</p>`}</div>`;
+ return `<p><small>Bolas de Ouro: ${bolas()}. Próximo GOAT: ${bolas()%5}/5.</small></p>`+andar('Troféus individuais',ind,'Vazia por enquanto. Os prêmios individuais saem no fim do ano.')+andar('Troféus de equipe',eq,'Vazia por enquanto. Ganhe um campeonato para estrear a prateleira.')}
 /* avança até surgir um jogo teu (o Intercontinental só é sorteado em dezembro); null se o ano acabar antes */
 function buscaMeu(){let m;while(!(m=proximoMeu()))if(passaDia())return null;return m}
 function botao(){const m=buscaMeu();
@@ -1443,7 +1490,7 @@ tela.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.dat
  if(j=='sair')return void(tela.style.display='none');
  if(j=='tel')return void telAcao(b.dataset.a,i);
  if(K&&$v('km'))modo=+$v('km').value;if(K&&$v('kd'))ate=$v('kd').value;
- if(j=='novo'){const nome=limpa($v('kn').value),idade=Math.round(+$v('ki').value);if(!nome||!(idade>=15&&idade<=23))return;const li=+$v('kl').value,c=NAC[+$v('kc').value];
+ if(j=='novo'){const nome=nomeDio(limpa($v('kn').value)),idade=Math.round(+$v('ki').value);if(!nome||!(idade>=15&&idade<=23))return;const li=+$v('kl').value,c=NAC[+$v('kc').value];
   K={nome,idade,nac:c.n,sc:c.c,pos:+$v('kp').value,att:Array(10).fill(50),pts:20,xp:0,conf:50,ano:S.y,club:null,h:{},sel:{j:0,g:0,a:0,t:[]},ind:[],props:[],log:[],br:brasil(),craques:[],av:avLe()};
   const l=li?paises().find(l=>l.pais==LG[li-1].n):paises().find(l=>l.div=='C');K.club=[...l.t].sort((a,b)=>a.s-b.s)[rnd(0,2)].n;novaTemp();reg();novaMeta();aba='jogador';vis=null}
  else if(j=='aba'){aba=b.dataset.v;tela.scrollTop=0}
@@ -1472,7 +1519,7 @@ times();draw();
 /* ===== CARREIRA DE TREINADOR ===== */
 /* os 4 grandes */
 const GRANDES=['Kimimame','Palmeiras','(JV)Palmeiras'];
-const PREMIO={[BRD.A]:15,[BRD.B]:10,[BRD.C]:7,[BRD.D]:5,'Copa Amadora':5,'Supercopa Amadora':6,Libertadores:20,'Sul-Americana':15,Intercontinental:23};
+const PREMIO={[BRD.A]:15,[BRD.B]:10,[BRD.C]:7,[BRD.D]:5,'Copa Amadora':5,'Supercopa Amadora':6,Libertadores:20,'Sul-Americana':15,Intercontinental:23,'Super Mundial de Clubes':30};
 const mi=v=>'R$ '+(Math.round(v*10)/10).toLocaleString('pt-BR')+' mi';
 const famaIni=(n,d)=>GRANDES.includes(n)?3:{A:2,B:1,C:0,D:0}[d];
 const caixaIni=(n,d)=>GRANDES.includes(n)?10:{A:5,B:3,C:1.5,D:.8}[d]+famaIni(n,d)*.5;
@@ -1602,7 +1649,25 @@ const valeTitulo=n=>PONTOS.find(([r])=>r.test(n))?.[1]??3;
 const titulosTec=()=>K.tit??=[...(K.hist||[]).flatMap(h=>h.t),...(K.ganhei||[])];
 const limpo=t=>String(t).replace(/[&<>"']/g,'').slice(0,30);
 let rankLista=null,rankMsg='';
-const meuRank=()=>({n:K.tnome||'Treinador '+meuId,c:K.club||K.nac,p:titulosTec().reduce((a,n)=>a+valeTitulo(n),0),t:titulosTec().length});
+const meuRank=()=>({n:K.tnome||'Treinador '+meuId,c:K.club||K.nac,p:titulosTec().reduce((a,n)=>a+valeTitulo(n),0),t:titulosTec().length,l:contaTit(titulosTec())});
+const contaTit=l=>Object.entries(l.reduce((o,n)=>(o[n]=(o[n]||0)+1,o),{}));
+const mapaTit=l=>Object.fromEntries((Array.isArray(l)?l:[]).filter(x=>x?.[0]&&+x[1]>0).map(([n,q])=>[limpo(n),Math.min(999,Math.floor(+q))]));
+/* o ajuste do admin fica separado, como diferença: o jogador não apaga e os títulos novos continuam somando */
+function comAjuste(id,v,a){const bruto={p:+v.p||0,t:+v.t||0,l:mapaTit(v.l)},l={...bruto.l};let p=bruto.p+(+a?.dp||0),t=bruto.t;
+ for(const [n0,d0] of Array.isArray(a?.dt)?a.dt:[]){const n=limpo(n0),antes=l[n]||0,q=Math.max(0,antes+(+d0||0));t+=q-antes;p+=(q-antes)*valeTitulo(n);if(q)l[n]=q;else delete l[n]}
+ return{id,n:limpo(v.n),c:limpo(v.c),p:Math.max(0,p),t:Math.max(0,t),l,bruto,dp:+a?.dp||0}}
+const podeEditar=()=>ADMINS.has(meuId)||!!chaveCriador;
+function linhaRank(x,i){const tit=Object.entries(x.l||{}).map(([n,q])=>`🏆 ${n}${q>1?' ×'+q:''}`);
+ return `<div class="topo" style="margin:8px 0">${['🥇','🥈','🥉'][i]||i+1+'º'} <b>${limpo(x.n)}</b>${selo(x.id)}${x.id==meuId?' (você)':''} · <b>${x.p} pts</b><br><small>${limpo(x.c)} · ${x.t} título(s)</small>
+ <details><summary>Ver títulos</summary><p>${tit.join('<br>')||(x.t?'Aparece quando esse jogador atualizar o jogo e abrir o ranking.':'Nenhum título ainda.')}</p></details>${x.bruto&&x.id!=meuId&&podeEditar()?`<details><summary>✏️ Editar (admin)</summary><p>Pontos<br><input type="number" min="0" max="99999" id="rp_${x.id}" value="${x.p}" data-antes="${x.p}"></p><p>Títulos, um por linha (ex.: Libertadores x2)<br><textarea id="rt_${x.id}" rows="5" style="width:100%;box-sizing:border-box">${Object.entries(x.l).map(([n,q])=>q>1?n+' x'+q:n).join('\n')}</textarea></p><button class="p" data-rk="${x.id}">Salvar</button></details>`:''}</div>`}
+async function salvaAjuste(id){const x=rankLista?.find(e=>e.id==id);if(!x||!podeEditar()||!/^[A-Z0-9]{6}$/.test(id))return;
+ const novo={};for(const linha of document.getElementById('rt_'+id).value.split('\n')){const m=/^(.*?)(?:\s+[x×]\s*(\d+))?$/i.exec(linha.trim()),n=limpo(m?.[1]||'').trim();if(n)novo[n]=Math.min(999,(novo[n]||0)+(+m[2]||1))}
+ const dt=[...new Set([...Object.keys(novo),...Object.keys(x.bruto.l)])].map(n=>[n,(novo[n]||0)-(x.bruto.l[n]||0)]).filter(e=>e[1]);
+ const campo=document.getElementById('rp_'+id),base=comAjuste(id,{p:x.bruto.p,t:x.bruto.t,l:Object.entries(x.bruto.l)},{dt}).p,
+ dp=campo.value!==''&&campo.value!==campo.dataset.antes?Math.max(0,Math.floor(+campo.value)||0)-base:x.dp;
+ try{const r=await fetch(`${RANK_URL}/ajustes/${id}.json`,{method:'PUT',body:JSON.stringify({dp,dt}),signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;await atualizaRank()}
+ catch(e){rankMsg='Não salvou. Confere a internet e libera "ajustes" nas regras do Firebase.';verRank()}}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-rk]');if(b)salvaAjuste(b.dataset.rk)});
 let ADMINS=new Set();
 const selo=id=>ADMINS.has(id)?' <span style="background:#c62828;color:#fff;border-radius:6px;padding:1px 6px;font-size:11px">ADMIN</span>':'';
 /* a tag só vale com a assinatura do criador, por isso ninguém consegue inventar uma */
@@ -1610,13 +1675,14 @@ async function leAdmins(){try{const r=await fetch(`${RANK_URL}/admins.json`,{sig
  ADMINS=new Set(Object.entries(await r.json()||{}).filter(([id,h])=>{try{return potencia(BigInt('0x'+h),65537n,RN)==assina('admin|'+id)}catch(e){return false}}).map(([id])=>id))}catch(e){}}
 async function atualizaRank(){if(!RANK_URL)return;rankMsg='Atualizando…';verRank();
  try{const op={signal:AbortSignal.timeout(8000)},r1=K?.tec?await fetch(`${RANK_URL}/rank/${meuId}.json`,{...op,method:'PUT',body:JSON.stringify(meuRank())}):{ok:true},r=await fetch(`${RANK_URL}/rank.json`,op);
-  if(!r1.ok||!r.ok)throw 0;await leAdmins();rankLista=Object.entries(await r.json()||{}).map(([id,v])=>({id,n:limpo(v.n),c:limpo(v.c),p:+v.p||0,t:+v.t||0}));rankMsg=''}
+  if(!r1.ok||!r.ok)throw 0;await leAdmins();let aj={};try{const ra=await fetch(`${RANK_URL}/ajustes.json`,{signal:AbortSignal.timeout(8000)});if(ra.ok)aj=await ra.json()||{}}catch(e){}
+  rankLista=Object.entries(await r.json()||{}).map(([id,v])=>comAjuste(id,v,aj[id]));rankMsg=''}
  catch(e){rankMsg='Sem conexão com o ranking. Tente de novo.'}
  verRank()}
 function verRank(){if(K?.tec?abaT=='rank':telaModo=='rank')verT()}
-function rankHtml(){if(!K){const l=(rankLista||[]).sort((a,b)=>b.p-a.p||b.t-a.t).slice(0,50);return `<h4>Ranking de treinadores</h4>${bt('rank','Atualizar')}<p>${rankMsg}</p>${l.map((x,i)=>`<p class="topo">${i+1}º <b>${limpo(x.n)}</b>${selo(x.id)} · <b>${x.p} pts</b><br><small>${limpo(x.c)} · ${x.t} título(s)</small></p>`).join('')||'<p>Ninguém no ranking ainda.</p>'}`}
+function rankHtml(){if(!K){const l=(rankLista||[]).sort((a,b)=>b.p-a.p||b.t-a.t).slice(0,50);return `<h4>Ranking de treinadores</h4>${bt('rank','Atualizar')}<p>${rankMsg}</p>${l.map(linhaRank).join('')||'<p>Ninguém no ranking ainda.</p>'}`}
  const eu={id:meuId,...meuRank()},l=(RANK_URL&&rankLista?rankLista:[eu]).sort((a,b)=>b.p-a.p||b.t-a.t).slice(0,50);
- return `<h4>Ranking de treinadores</h4>${RANK_URL?'':'<p><b>Ainda não está online:</b> por enquanto aparece só a tua pontuação.</p>'}<p><input id="tn" maxlength="20" placeholder="Teu nome de treinador" value="${limpo(K.tnome||'')}"></p><div class="r">${bt('tnome','Salvar nome','class="p"')}${RANK_URL?bt('rank','Atualizar'):''}</div><p>${rankMsg}</p>${l.map((x,i)=>`<p class="topo">${['🥇','🥈','🥉'][i]||i+1+'º'} <b>${limpo(x.n)}</b>${selo(x.id)}${x.id==meuId?' (você)':''} · <b>${x.p} pts</b><br><small>${limpo(x.c)} · ${x.t} título(s)</small></p>`).join('')}
+ return `<h4>Ranking de treinadores</h4>${RANK_URL?'':'<p><b>Ainda não está online:</b> por enquanto aparece só a tua pontuação.</p>'}<p><input id="tn" maxlength="20" placeholder="Teu nome de treinador" value="${limpo(K.tnome||'')}"></p><div class="r">${bt('tnome','Salvar nome','class="p"')}${RANK_URL?bt('rank','Atualizar'):''}</div><p>${rankMsg}</p>${l.map(linhaRank).join('')}
  <details><summary>Quanto vale cada título</summary><p>Intercontinental e Mundial: 10<br>Libertadores: 9<br>Série A: 8<br>Copa Amadora e copas de seleções: 7<br>Sul-Americana: 6<br>Recopa e Série B: 4<br>Série C, Copa da Liga e outros: 3<br>Série D, Supercopa e Estadual: 2<br>Derby: 1</p></details>${titulosTec().length?'<h4>Teus títulos</h4>'+titulosTec().map(n=>`<p>🏆 ${n} <small>+${valeTitulo(n)}</small></p>`).join(''):''}`}
 function jornalT(){const time=K.club||K.nac,[p,...resto]=K.news??[],data=n=>curta(n.d)+'/'+n.ano,px=proximoMeu();
  let o=`<div class="jn"><div class="jt">Gazeta da Bola</div><div class="jd"><span>Edição de ${iso(K.day).split('-').reverse().join('/')}</span><span>${time}</span></div>`;
@@ -1631,7 +1697,7 @@ function verT(){tt.className='tv';let o=bt('sair','‹ Menu');
  else{const px=proximoMeu(),abas=[['clube','🏠','Início'],['jornal','📰','Jornal'],['sala','🏆','Troféus'],['rank','🏅','Ranking'],...(K.club?[['elenco','👕','Elenco'],['merc','💰','Mercado']]:[]),['cal','📅','Agenda'],['tab','📊','Tabelas']];
   o+=`<div class="topo"><h3>${K.club||'Seleção: '+K.nac}</h3><small>${iso(K.day).split('-').reverse().join('/')}${K.club?' · Caixa '+mi(K.caixa):''}${K.club&&K.nac?' · Seleção: '+K.nac:''}</small>${K.club?`<div>Confiança do presidente: <b>${pres()}/100</b><progress max="100" value="${pres()}"></progress></div>`:''}</div>`;
   o+=`<nav class="nav">${abas.map(([v,i,t])=>bt('aba',`<span>${i}${v=='clube'&&K.colet?'❗':''}</span>${t}`,`data-v="${v}" aria-pressed="${abaT==v}"`)).join('')}</nav>`;
-  if(abaT=='clube'){o+=`<p>${bt('aba','🏅 Ranking de treinadores',`data-v="rank" class="p" style="width:100%"`)}</p>`;o+=vagasHtml();if(K.club)o+=coletivaHtml();
+  if(abaT=='clube'){o+=`<p>${bt('aba','🏅 Ranking de treinadores',`data-v="rank" class="p" style="width:100%"`)}</p>`;o+=vagasHtml()+lendaHtml()+eventoHtml();if(K.club)o+=coletivaHtml();
    o+=(px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>')+`<p><label>Como jogar<br><select id="tsim">${op(['Simulação rápida','Simulação de botãozinho'],simT)}</select></label></p><details><summary>⏩ Simular vários dias</summary><p><input id="td" type="date" value="${ateT&&ateT>=iso(K.day)?ateT:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`+clubeT()}
   else o+=abaT=='sala'?salaT():abaT=='rank'?rankHtml():abaT=='jornal'?jornalT():abaT=='elenco'?elencoHtml():abaT=='cal'?calendario():abaT=='tab'?tabelas():mercadoHtml();
   o+=`<div class="jogar">${bt('um','▶ Jogar próxima partida','class="p"')}</div>`}
@@ -1656,7 +1722,7 @@ tt.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.datas
  else if(j=='criar'){const n=limpa($v('tnome').value).replace(/\\/g,'');if(!n)erroT='Escreva o nome do clube.';else if(todosNomes().has(n))erroT='Já existe um time com esse nome.';else comeca({club:n,nac:$v('tn').value,novo:1,corC:$v('tcor').value,sai:$v('tsai').value})}
  else if(j=='aba'){abaT=b.dataset.v;tt.scrollTop=0;if(abaT=='rank')atualizaRank()}
  else if(j=='resp')responde(i);
- else if(j=='tnome'){K.tnome=limpo(document.getElementById('tn').value).trim();atualizaRank()}else if(j=='rank')atualizaRank();
+ else if(j=='tnome'){K.tnome=nomeDio(limpo(document.getElementById('tn').value).trim());atualizaRank()}else if(j=='rank')atualizaRank();
  else if(j=='entra'||j=='escalar'||j=='rod'){if(j=='entra')troca(K.sq[i]);else if(j=='rod')K.rod=!K.rod;else escalar();gr();const y=tt.scrollTop;verT();tt.scrollTop=y;return}
  else if(j=='um')return proximaT();
  else if(j=='real')return realista();
@@ -1690,7 +1756,7 @@ main #tabs{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}mai
 {const $i=x=>document.getElementById(x),box=$i('acoes'),titulo=t=>Object.assign(document.createElement('h2'),{textContent:t}),cartao=(id,ic,t,d)=>{$i(id).innerHTML=`<span class="ic">${ic}</span><span><b>${t}</b><small>${d}</small></span>`};
 cartao('kj','⚽','Carreira de jogador','Crie seu craque e entre em campo');
 cartao('ktec','📋','Carreira de treinador','Comande o time, o elenco e a imprensa');
-box.append(titulo('Jogar uma carreira'),$i('kj'),$i('ktec'),titulo('Simular campeonatos'),$i('j'),$i('t'))}
+box.append(titulo('Jogar uma carreira'),$i('kj'),$i('ktec'),titulo('Torneios e amistosos'),$i('j'),$i('t'))}
 </script>
 <script>
 /* ===== MODO ADMIN (menu principal) ===== */
@@ -1784,7 +1850,7 @@ main.addEventListener('click',e=>{if(!e.target.dataset.m||$i('st').textContent!=
 .gala .luz{position:absolute;z-index:0;top:-10%;width:90px;height:110%;background:linear-gradient(#fff6b055,#fff6b000);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);transform-origin:top center;animation:varre 4s ease-in-out infinite alternate}.gala .luz.e{left:8%}.gala .luz.d{right:8%;animation-delay:-4s}
 .gala>.cf{position:fixed;top:-20px;z-index:3;pointer-events:none}.gala>.fogo{position:fixed;z-index:1}.fogo i{position:absolute;width:7px;height:7px;border-radius:50%;opacity:0;animation:estoura 1.8s ease-out infinite}
 .gala>.flash{position:fixed;inset:0;background:#fff;z-index:4;pointer-events:none;animation:apaga .6s forwards}
-.gala .env{font-size:96px;animation:treme .45s linear infinite}.gala .pts{display:flex;gap:6px;margin-bottom:8px}.pts i{width:9px;height:9px;border-radius:50%;background:#fff3}.pts i.on{background:#ffd83d}
+.gala button.pula{animation:none;opacity:1;margin-top:12px}.gala .env{font-size:96px;animation:treme .45s linear infinite}.gala .pts{display:flex;gap:6px;margin-bottom:8px}.pts i{width:9px;height:9px;border-radius:50%;background:#fff3}.pts i.on{background:#ffd83d}
 .gala .ic.ouro{animation:pop .8s both,brilha 1.5s .8s ease-in-out infinite alternate}
 .podio{display:flex;align-items:flex-end;gap:6px;width:100%;max-width:330px}.podio>div{flex:1;display:flex;flex-direction:column;animation:sobe .5s both}.podio b{display:block;background:linear-gradient(#ffd83d,#a87b00);color:#1a1200;border-radius:8px 8px 0 0;padding-top:6px;height:34px}.podio .p0 b{height:60px}.podio .p1 b{height:46px}
 .gala .res p{margin:8px;animation:sobe .4s both}.gala .res .meu b{color:#ffd83d}
@@ -1844,14 +1910,15 @@ new MutationObserver(poe).observe(document.body,{childList:true,subtree:true});p
 ['📋 Carreira de treinador','1. Toca em <b>Carreira de treinador</b>.<br>2. Escolhe: <b>Assumir um clube</b>, <b>Criar clube do zero</b> (começa na Série D) ou <b>Só uma seleção</b>.<br>3. Confirma a tua escolha.<br><br>Fica de olho na <b>confiança do presidente</b> e no <b>caixa</b>.'],
 ['🗂️ Abas do treinador','🏠 <b>Início</b>: próximo jogo e como jogar (rápida ou botãozinho).<br>📰 <b>Jornal</b>: notícias.<br>👕 <b>Elenco</b>: escalação.<br>💰 <b>Mercado</b>: contratações.<br>📅 <b>Agenda</b>: calendário.<br>📊 <b>Tabelas</b>: classificações.<br><br>Em <b>Simular vários dias</b> avanças até uma data.'],
 ['🏅 Ranking online','Abre <b>Ranking de treinadores</b>, escreve o teu nome e toca em <b>Salvar nome</b>.<br><br>Ganhar títulos dá pontos. Toca em <b>Atualizar</b> para enviar a pontuação. Precisa de internet.'],
-['🏆 Simular campeonatos','<b>Próximo jogo</b> avança uma partida. <b>Simular temporada</b> joga o ano inteiro.<br><br>Consulta <b>Jogos, Competições, Times, Transferências, História</b> e <b>Amistoso</b>.'],
+['🏆 Torneios','Em <b>Torneio customizado</b> podes jogar uma liga, uma época completa, uma continental ou uma copa tua.'],
 ['🌐 Partida online','<b>Para criar:</b> escolhe o time e o tipo (só assistir ou tática ao vivo), toca em <b>Criar sala</b> e passa o código de 5 letras.<br><br><b>Para entrar:</b> escolhe o time, escreve o código e toca em <b>Entrar na sala</b>.<br><br>Quem criou toca em <b>Começar partida</b> e deve manter o jogo aberto.'],
+['🆕 Versão 23','Na carreira de treinador, toca em <b>Gestão do clube</b> para escolher a tática e fazer obras. Na de jogador, toca em <b>Patrimônio</b>.<br><br>No menu há <b>Pênaltis</b>, <b>Conquistas</b> e <b>Backup</b>.'],
 ['⚙️ Dicas','No topo podes trocar o tema claro ou escuro.<br><br>As carreiras ficam guardadas neste celular: <b>se desinstalares o app, perdes o progresso</b>.<br><br>Bom jogo! ⚽']];
 const abre=()=>{let i=0;const d=document.createElement('div');d.id='tutx';d.style.cssText='position:fixed;inset:0;z-index:1000;overflow:auto;padding:20px;background:var(--bg);color:var(--t);font-size:17px;line-height:1.5';document.body.append(d);
 const fim=()=>{try{localStorage.setItem('tut','1')}catch(e){}d.remove()};
 const v=()=>{d.innerHTML=`<p><small>${i+1} de ${P.length}</small></p><h2>${P[i][0]}</h2><p>${P[i][1]}</p><p><button class="p" id="tp" style="width:100%">${i<P.length-1?'Próximo':'Começar a jogar'}</button></p>${i?'<p><button class="p" id="ta" style="width:100%">Voltar</button></p>':''}<p><button id="tf" style="width:100%">Pular tutorial</button></p>`;d.scrollTop=0;
 d.querySelector('#tp').onclick=()=>{if(++i<P.length)v();else fim()};d.querySelector('#tf').onclick=fim;if(i)d.querySelector('#ta').onclick=()=>{i--;v()}};v()};
-const poe=()=>{const k=document.getElementById('onl');if(k&&!document.getElementById('btut')){const x=document.createElement('button');x.id='btut';x.className='p';x.textContent='❓ Tutorial · versão 12';x.style.cssText='grid-column:1/-1;width:100%';x.onclick=abre;k.after(x)}};
+const poe=()=>{const k=document.getElementById('onl');if(k&&!document.getElementById('btut')){const x=document.createElement('button');x.id='btut';x.className='p';x.textContent='❓ Tutorial · versão '+window.VERSAO_JOGO;x.style.cssText='grid-column:1/-1;width:100%';x.onclick=abre;k.after(x)}};
 new MutationObserver(poe).observe(document.body,{childList:true,subtree:true});poe();
 let visto;try{visto=localStorage.getItem('tut')}catch(e){}if(!visto)abre()}
 </script>
@@ -1863,17 +1930,469 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 </script>
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
-(()=>{const VERSAO_JOGO=16,NOVIDADES=[
+(()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'🌎 Eliminatórias da Copa só no ano do Super Mundial, com repescagem em mata-mata e ✅ para quem se classifica',
+'🏆 Prêmios repetidos ficam juntos na prateleira: toque para ver em que ano ganhou',
+'⏭️ Dá para pular a premiação do fim do ano',
+'🏆 No ranking de treinadores dá para ver os títulos de cada um, e quem é admin pode editar títulos e pontos',
+'🌍 Super Mundial de Clubes com 32 times, a cada 4 anos, um ano antes da Copa do Mundo',
+'🏆 Torneio customizado: nome, times, formato e ida e volta à tua escolha',
+'🏆 Os troféus do mundo saíram da carreira de jogador e agora ficam no menu principal',
+'🎅 Chegou o boneco pulador, e as configurações têm os botões Polo e Vini para esconder ou mostrar',
+'🐱 Pulo do gatinho mais caprichado, na subida e na queda',
+'🐢 O gatinho agora pula mais devagar',
+'🐱 Um gatinho pula entre os botões (não encostes nele!)',
+'🔧 Corrigido o botão Fechar desta janela',
+'🏟️ Treinador: amplia o estádio, o centro de treinamento e a base',
+'⚔️ Treinador: 5 táticas que mudam o resultado',
+'🌱 Treinador: revela jovens e vende reservas',
+'💎 Jogador: patrimônio, investimentos e treino de pênaltis',
+'🥅 Disputa de pênaltis para jogar no menu',
+'🏅 22 conquistas para desbloquear',
+'📜 Anais: campeões de cada ano, retrospecto e maior goleada',
+'💾 Backup: não percas mais as tuas carreiras',
+'🎨 Personalização da interface: cores, fundo, letra, tamanho e botões',
+'🪩 Balada no modo jogador (a partir dos 18): conversas, autógrafos, bebida e consequências',
+'✍️ Créditos: criado por Polo e Vini',
+'🔊 Música e clique bem mais altos',
+'🎵 Música de fundo diferente no menu, nas carreiras e nos torneios',
+'🔊 Som de clique e engrenagem ⚙️ com tema, sons e volume',
+'🏟️ Torneios: liga, época completa e continentais no lugar da simulação de temporada',
+'👑 Vira lenda do clube como jogador ou treinador',
+'🎬 Momentos de vestiário: decisões no modo jogador e treinador',
+'🏆 Novo modo Torneio customizado, com chaveamento',
 '❌ Jogador é dispensado com confiança 20 ou menos e recebe 3 propostas',
 '🔧 Corrigido o botão de dar tag de admin',
 '🛡️ Tag de ADMIN no ranking de treinadores, dada pelo criador'];
 const d=document.createElement('dialog');d.id='novidades';
-d.innerHTML=`<h3>O que há de novo</h3><p><b>Simulador do Amadorão · Atualização ${VERSAO_JOGO}</b></p>${NOVIDADES.map(x=>`<p>${x}</p>`).join('')}<form method="dialog"><button class="p" style="width:100%">Fechar</button></form>`;
+d.innerHTML=`<h3>O que há de novo</h3><p><b>Simulador do Amadorão · Atualização ${VERSAO_JOGO}</b></p>${NOVIDADES.map(x=>`<p>${x}</p>`).join('')}<button type="button" class="p" data-fechanov style="width:100%;min-height:48px;position:sticky;bottom:0">Fechar</button>`;
 document.body.append(d);
 const abre=()=>{if(!d.open)d.showModal()};
 document.getElementById('novid').onclick=abre;
+d.querySelector('[data-fechanov]').onclick=()=>d.close();
 d.onclose=()=>{try{localStorage.setItem('amanovo',VERSAO_JOGO)}catch(e){}};
 let visto=0;try{visto=+localStorage.getItem('amanovo')}catch(e){}
 if(visto!==VERSAO_JOGO)abre();})();
+</script>
+<script>
+/* ===== momentos imersivos ===== */
+/* [cena, [escolha, resultado, confiança, energia ou caixa]] */
+const CENAS={
+j:[['🚪 Vestiário: o capitão pede que fales antes do jogo.',['Puxar o grito','O grupo foi contigo!',5,-5],['Ficar na tua','Guardaste energia.',-2,8]],
+['📣 A torcida organizada apareceu no treino a cobrar.',['Ir conversar','Respeitaram a tua coragem.',6,-8],['Sair pelos fundos','Pegou mal.',-8,5]],
+['🌙 Os colegas chamam para uma festa na véspera do jogo.',['Ir','O treinador ficou a saber.',-12,-20],['Dormir cedo','Acordaste voando.',3,12]],
+['🏋️ O treinador sugere treino extra.',['Fazer','Ele notou o esforço.',7,-15],['Recusar','Ele não gostou.',-6,5]],
+['🎙️ Um repórter pergunta se o treinador escala mal.',['Defender o técnico','Ele agradeceu.',6,0],['Concordar','Deu manchete e confusão.',-15,0]]],
+t:[['😠 O teu craque reclama de ir para o banco.',['Conversar a sós','O elenco aprovou.',3,0],['Afastar','A diretoria não quis polémica.',-6,0]],
+['💼 O presidente quer escalar o sobrinho dele.',['Aceitar','Presidente feliz, mas a torcida vaiou o clube.',6,-1],['Recusar','Ficou um clima pesado.',-8,1]],
+['📣 A torcida pede um treino aberto.',['Abrir','Casa cheia e bilheteria extra.',2,1],['Fechar os portões','Protesto no portão.',-5,0]],
+['💰 Os jogadores pedem um prémio pela vitória.',['Pagar','Grupo motivado, boa gestão.',4,-2],['Negar','O vestiário azedou.',-5,0]],
+['🕵️ Vazou a tua tática para o rival.',['Mudar tudo','Surpreendeste e a diretoria elogiou.',4,0],['Deixar como está','Chamaram-te de teimoso.',-6,0]]]};
+const carimbo=()=>K.ano*400+K.day;
+function eventoHtml(){if(!K||K.fim||!K.club)return'';const t=K.tec?'t':'j';
+ if(!K.ev||carimbo()-K.ev.s>=12||carimbo()<K.ev.s){K.ev={s:carimbo(),i:Math.floor(Math.random()*CENAS[t].length),r:''};gr()}
+ const[c,...op]=CENAS[t][K.ev.i];
+ return `<div style="border:2px solid #d4a017;border-radius:14px;padding:12px;margin:10px 0"><p><b>${c}</b></p>${K.ev.r?`<p>${K.ev.r}</p>`:op.map((o,i)=>`<button data-ev="${i}" style="margin:3px">${o[0]}</button>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ev]');if(!b||!K?.ev||K.ev.r)return;
+ const[,txt,c,x]=CENAS[K.tec?'t':'j'][K.ev.i][+b.dataset.ev+1],lim=v=>Math.max(0,Math.min(100,v)),sinal=v=>(v>0?'+':'')+v;
+ K.ev.r=`${txt} Confiança ${sinal(c)}${x?`, ${K.tec?'caixa':'energia'} ${sinal(x)}`:''}.`;
+ if(K.tec){K.pres=lim(pres()+c);K.caixa=Math.max(0,K.caixa+x);checaDemissao('A crise nos bastidores foi a gota de água.')}
+ else{K.conf=lim(K.conf+c);ex().en=lim(ex().en+x);dispensa()}
+ gr();K.tec?verT():ver()});
+
+/* ===== lendas e nomes ===== */
+function nomeDio(n){return /^dio(\s|$)/i.test(n)&&!/\spiu$/i.test(n)?n+' Piu':n}
+function lendaAno(){if(!K?.club)return;const l=(K.leg??={})[K.club]??={a:0,j:0,g:0,t:0,ok:0};
+ l.a++;l.t+=K.ganhei.length;if(!K.tec){l.j+=K.st.j;l.g+=K.st.g}
+ if(!l.ok&&l.a>=3&&pontosLenda(l)>=250){l.ok=K.ano;diz('👑 Agora és uma LENDA do '+K.club+'!')}}
+const pontosLenda=l=>Math.round(K.tec?l.a*30+l.t*50:l.j+l.g*2+l.t*40);
+function lendaHtml(){if(!K)return'';const L=K.leg||{},feitas=Object.keys(L).filter(c=>L[c].ok),l=K.club&&(L[K.club]||{a:0,j:0,g:0,t:0});
+ return (feitas.length?`<p>👑 <b>Lenda de:</b> ${feitas.map(limpa).join(', ')}</p>`:'')+(l&&!l.ok?`<p><small>Rumo a lenda do ${limpa(K.club)}: ${Math.min(250,pontosLenda(l))}/250 pontos · ${Math.min(3,l.a)}/3 temporadas</small><br><progress max="250" value="${pontosLenda(l)}" style="width:100%"></progress></p>`:'')}
+/* ===== torneios ===== */
+(()=>{let T=null;try{T=JSON.parse(localStorage.getItem('amatorneio2'))}catch(e){}
+const d=document.createElement('dialog');d.id='torneio';document.body.append(d);
+const guarda=()=>{try{localStorage.setItem('amatorneio2',JSON.stringify(T))}catch(e){}};
+const ligas=()=>{const k=K;try{K={br:brasil()};return paises()}finally{K=k}};
+const R_=Math.random,sorte=x=>x.map(v=>[R_(),v]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]),forte=(x,r=8)=>x.map(v=>[v.s+R_()*r,v]).sort((a,b)=>b[0]-a[0]).map(p=>p[1]);
+const gols=dif=>{let g=0;for(let i=0;i<6;i++)if(R_()<Math.max(.05,Math.min(.6,.22+dif/150)))g++;return g};
+let meu='',res=[];
+const nome=t=>(t.n===meu?'⭐ ':'')+limpa(t.n);
+const etapa=(f,l)=>res.push({f,l});
+function mata(times,comp,dois){let v=sorte(times);
+ while(v.length>1){const alvo=2**Math.floor(Math.log2(v.length)),n=v.length>alvo?v.length-alvo:v.length/2,passa=v.slice(n*2),l=[];
+  for(let i=0;i<n*2;i+=2){const A=v[i],B=v[i+1],volta=dois&&n>1,x=gols(A.s-B.s)+(volta?gols(A.s-B.s):0),y=gols(B.s-A.s)+(volta?gols(B.s-A.s):0),w=x>y||(x==y&&R_()<.5+(A.s-B.s)/200)?A:B;passa.push(w);l.push(`${nome(A)} ${x} x ${y} ${nome(B)}${volta?' (placar somado)':''}${x==y?` (pênaltis: ${nome(w)})`:''}`)}
+  if(comp)etapa(`${comp}: ${n==1?'Final':n==2?'Semifinal':n==4?'Quartas':n==8?'Oitavas':'Fase de '+v.length}`,l);v=passa}
+ if(comp)etapa(`🏆 ${comp}`,[`<b>${nome(v[0])} é campeão!</b>`]);return v[0]}
+function liga(L,um){const t=L.t.map(x=>({...x,p:0,v:0,sg:0}));
+ for(const [i,A] of t.entries())for(const [j,B] of t.entries())if(um?i<j:i!=j){const x=gols(A.s-B.s+4),y=gols(B.s-A.s-4);A.sg+=x-y;B.sg+=y-x;if(x>y){A.p+=3;A.v++}else if(y>x){B.p+=3;B.v++}else{A.p++;B.p++}}
+ t.sort((a,b)=>b.p-a.p||b.v-a.v||b.sg-a.sg);etapa(`${limpa(L.n)}: classificação`,t.map((x,i)=>`${i+1}º ${nome(x)}: ${x.p} pts (saldo ${x.sg})`));return t}
+function continental(cup,todas,origem,quali){let f=[...(quali||[])];
+ for(const L of todas){if(L===origem)continue;let i=0;const fila=forte(L.t);for(const[q,n]of zonas(L)){if(n==cup)f.push(...fila.slice(i,i+q));i+=q}}
+ const fixos=quali||[];f=[...fixos,...forte(f.filter(x=>!fixos.includes(x)))].slice(0,16);if(f.length>1)mata(f,cup)}
+function epoca(L,todas){const br=L.pais=='Brasil';
+ if(br){const m=Object.fromEntries(todas.filter(x=>x.pais=='Brasil').flatMap(x=>x.t).map(t=>[t.n,t]));
+  etapa('Estaduais: campeões',ufs(S,S.T).map((ns,i)=>{const v=ns.map(n=>m[n]).filter(Boolean);return v.length?`${ESTADUAIS[i]}: <b>${nome(mata(v))}</b>`:''}))}
+ const tab=liga(L),copa=mata(todas.filter(x=>x.pais==L.pais).flatMap(x=>x.t),br?'Copa Amadora':'Copa '+limpa(L.pais));
+ mata([tab[0],copa.n==tab[0].n?tab[1]:copa],'Supercopa');
+ let i=0;const vagas=zonas(L).map(([q,n])=>{const v=tab.slice(i,i+=q);return[n,v]});
+ if(vagas.length){etapa('Classificados para as continentais',vagas.map(([n,v])=>`<b>${n}:</b> ${v.map(nome).join(', ')}`));for(const[n,v]of vagas)continental(n,todas,L,v)}}
+/* torneio do teu jeito: nome, times (clubes e seleções), formato e ida e volta */
+const grupos=()=>[...ligas(),{n:'Seleções',t:NAC.map(x=>({n:x.n,s:x.s}))}];
+function custom(){return `<div id="tcx" style="display:none"><p><label>Nome do torneio<br><input id="tnm" maxlength="30" placeholder="Copa do Amadorão" style="width:100%"></label></p><p><label>Formato<br><select id="tfm" style="width:100%"><option value="m">Mata-mata</option><option value="g">Grupos + mata-mata</option><option value="p">Pontos corridos</option></select></label></p><p><label><input type="checkbox" id="tiv"> Ida e volta (final em jogo único)</label></p><p><label>Quantidade de times<br><input id="tqt" type="number" min="2" max="64" value="8" style="width:100%"></label></p><p>Escolhe quem joga (o resto é sorteado):</p>${grupos().map(l=>`<details><summary>${limpa(l.n)}</summary>${l.t.map(t=>`<label style="display:block"><input type="checkbox" class="tck" value="${limpa(t.n)}"> ${limpa(t.n)}</label>`).join('')}</details>`).join('')}</div>`}
+function monta(v){const todos=grupos().flatMap(l=>l.t),marcados=[...d.querySelectorAll('.tck:checked')].map(c=>c.value),esc=todos.filter((t,i)=>marcados.includes(limpa(t.n))&&todos.findIndex(x=>x.n==t.n)==i);
+ const eu_=todos.find(t=>t.n==meu);if(eu_&&!esc.some(t=>t.n==meu))esc.unshift(eu_);
+ const q=Math.max(2,Math.min(64,Math.max(esc.length,Math.round(+v('tqt'))||8))),clubes=ligas().flatMap(l=>l.t),times=[...esc,...sorte(clubes.filter(t=>!esc.some(x=>x.n==t.n))).slice(0,q-esc.length)];
+ const titulo=limpa(v('tnm').trim()||'Copa personalizada'),fm=v('tfm'),dois=document.getElementById('tiv').checked;
+ if(fm=='p'){const t=liga({n:v('tnm').trim()||titulo,t:times},!dois);etapa('🏆 Campeão',[`<b>${nome(t[0])}</b>`])}
+ else if(fm=='g'&&times.length>=6){const ng=Math.round(times.length/4)||1,l=sorte(times),passam=[];
+  for(let i=0;i<ng;i++){const t=liga({n:'Grupo '+(i+1),t:l.filter((_,j)=>j%ng==i)},!dois);passam.push(...t.slice(0,2))}
+  mata(passam,titulo,dois)}
+ else mata(times,titulo,dois);
+ return titulo}
+d.onchange=e=>{if(e.target.id=='tmd')document.getElementById('tcx').style.display=e.target.value=='p'?'':'none'};
+function tela_(){const todas=ligas(),times=todas.flatMap(l=>l.t),cups=[...new Set(todas.flatMap(l=>zonas(l).map(z=>z[1])))];let h;
+ const op=a=>a.map(x=>`<option value="${limpa(x)}">${limpa(x)}</option>`).join('');
+ if(!T)h=`<h3>🏆 Torneios</h3><p><label>Modo<br><select id="tmd" style="width:100%"><option value="e">Época completa</option><option value="l">Só a liga nacional</option><option value="c">Copa continental</option><option value="p">Do meu jeito (personalizado)</option></select></label></p><p><label>Liga (época e liga)<br><select id="tlg" style="width:100%">${op(todas.map(l=>l.n))}</select></label></p><p><label>Copa continental<br><select id="tcc" style="width:100%">${op(cups)}</select></label></p>${custom()}<p><label>Teu time (fica com ⭐)<br><select id="tms" style="width:100%">${op(times.map(t=>t.n).sort())}</select></label></p><button class="p" data-t="criar" style="width:100%">Começar</button>`;
+ else h=`<h3>${T.titulo}</h3>${T.i<T.res.length?`<button class="p" data-t="joga" style="width:100%">Jogar: ${T.res[T.i].f}</button>`:'<p><b>Torneio encerrado.</b></p>'}${T.res.slice(0,T.i).reverse().map(r=>`<h4>${r.f}</h4>${r.l.filter(Boolean).map(x=>`<p><small>${x}</small></p>`).join('')}`).join('')}<p><button data-t="novo">Novo torneio</button></p>`;
+ d.innerHTML=h+'<p><button data-t="sair" style="width:100%">Fechar</button></p>'}
+d.onclick=e=>{const a=e.target.dataset.t,v=i=>document.getElementById(i).value;if(!a)return;
+ if(a=='sair')return d.close();
+ if(a=='novo')T=null;
+ if(a=='joga')T.i++;
+ if(a=='criar'){const todas=ligas(),times=todas.flatMap(l=>l.t),m=v('tmd');meu=times.find(t=>limpa(t.n)==v('tms'))?.n||'';res=[];
+  const L=todas.find(l=>limpa(l.n)==v('tlg'))||todas[0];let titulo;
+  if(m=='e'){titulo='Época: '+limpa(L.n);epoca(L,todas)}
+  else if(m=='l'){titulo=limpa(L.n);const t=liga(L);etapa('🏆 Campeão',[`<b>${nome(t[0])}</b>`])}
+  else if(m=='c'){titulo=v('tcc');continental(titulo,todas)}
+  else titulo=monta(v);
+  T={titulo,res,i:0}}
+ guarda();tela_()};
+const b=document.createElement('button');b.textContent='🏆 Torneio customizado';b.onclick=()=>{tela_();d.showModal()};
+document.getElementById('t').after(b);
+document.querySelector('[data-t="Amistoso"]')?.click()})();
+</script>
+<script>
+/* ===== som e configurações ===== */
+(()=>{let C={clique:true,vol:7};try{Object.assign(C,JSON.parse(localStorage.getItem('amasom')))}catch(e){}
+const guarda=()=>{try{localStorage.setItem('amasom',JSON.stringify(C))}catch(e){}};
+let ac,mus,passo=0,quando=0,atual='';
+/* [segundos por nota, timbre, melodia em semitons (null = pausa), baixo] */
+const FAIXAS={menu:[.28,'triangle',[0,4,7,12,7,4,5,9,12,9,7,11,14,11,7,null],[-24,-19,-17,-19]],
+jog:[.2,'square',[0,null,3,5,7,null,7,10,12,10,7,5,3,5,0,null],[-24,-24,-19,-17]],
+tec:[.42,'sine',[0,3,7,10,8,7,3,null,-2,2,5,8,7,5,2,null],[-24,-28,-26,-29]],
+tor:[.24,'sawtooth',[0,0,7,null,5,7,12,null,10,10,8,7,5,7,7,null],[-24,-17,-16,-19]]};
+function toca(semi,t,dur,tipo,v,saida){const o=ac.createOscillator(),g=ac.createGain();o.type=tipo;o.frequency.value=330*2**(semi/12);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(saida);o.start(t);o.stop(t+dur)}
+const visivel=e=>e.isConnected&&getComputedStyle(e).display!='none';
+const local=()=>document.getElementById('torneio')?.open?'tor':visivel(tt)?'tec':visivel(tela)?'jog':'menu';
+const volume=()=>C.vol/10*.65;
+let lim;const limite=()=>{if(!lim){lim=ac.createDynamicsCompressor();lim.connect(ac.destination)}return lim};
+function ciclo(){if(!ac||document.hidden||!C.vol)return;const f=local();
+ if(f!=atual){atual=f;passo=0;if(mus){const velho=mus;velho.gain.setTargetAtTime(0,ac.currentTime,.1);setTimeout(()=>velho.disconnect(),600)}mus=ac.createGain();mus.gain.value=volume();mus.connect(limite());quando=ac.currentTime+.1}
+ const[dt,tipo,mel,baixo]=FAIXAS[f],suave=tipo=='square'||tipo=='sawtooth'?.45:1;if(quando<ac.currentTime)quando=ac.currentTime+.05;
+ while(quando<ac.currentTime+.4){const n=mel[passo%mel.length];if(n!=null)toca(n,quando,dt*1.6,tipo,suave,mus);if(passo%4==0)toca(baixo[(passo/4)%baixo.length],quando,dt*3.6,'sine',.8,mus);passo++;quando+=dt}}
+setInterval(ciclo,120);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+/* o navegador só libera som depois do primeiro toque */
+document.addEventListener('click',e=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume();
+ if(C.clique&&e.target.closest?.('button,summary,select,input[type=checkbox]'))toca(14,ac.currentTime,.09,'triangle',.7,limite())}catch(x){}},true);
+const d=document.createElement('dialog');d.id='ajustes';document.body.append(d);
+const escuro=()=>document.documentElement.dataset.theme=='dark';
+function tela_(){d.innerHTML=`<h3>⚙️ Configurações</h3><p><b>Tema</b></p><p><button data-c="light" aria-pressed="${!escuro()}">☀️ Claro</button> <button data-c="dark" aria-pressed="${escuro()}">🌙 Escuro</button></p><p><label><input type="checkbox" id="cclq" ${C.clique?'checked':''}> Som de clique</label></p><p><label>Volume da música: <b id="cvn">${C.vol}</b><br><input type="range" id="cvol" min="0" max="10" value="${C.vol}" style="width:100%"></label><br><small>0 desliga a música.</small></p><p><button data-c="perso" style="width:100%">🎨 Personalizar interface</button></p><button class="p" data-c="sair" style="width:100%">Fechar</button>`}
+d.onclick=e=>{const a=e.target.dataset.c;if(!a)return;if(a=='sair')return d.close();if(a=='perso'){d.close();return abrePerso()}if((a=='dark')!=escuro())document.getElementById('tema').click();tela_()};
+d.oninput=e=>{if(e.target.id=='cvol'){C.vol=+e.target.value;document.getElementById('cvn').textContent=C.vol;if(mus)mus.gain.value=volume()}if(e.target.id=='cclq')C.clique=e.target.checked;guarda()};
+document.getElementById('cfg').onclick=()=>{tela_();d.showModal()};
+window.__som={local}})();
+</script>
+<div style="position:fixed;right:6px;bottom:calc(4px + env(safe-area-inset-bottom,0px));font:11px sans-serif;opacity:.75;pointer-events:none;z-index:2147483000;text-align:right">Criado por<br><b>Polo e Vini</b></div>
+<script>
+/* ===== balada (só a partir dos 18) ===== */
+function baladaHtml(){if(K.idade<18)return'<h3>🪩 Balada</h3><p>🔒 Só a partir dos 18 anos.</p>';
+ const b=K.bal??={on:0,n:0,papo:0,s:-99,msg:''},bt_=(a,t)=>`<button data-bal="${a}" style="width:100%;margin:3px 0">${t}</button>`;
+ if(!b.on)return `<h3>🪩 Balada</h3><p>${b.msg}</p>`+(carimbo()-b.s<4&&carimbo()>=b.s?'<p><small>Já saíste há pouco. Volta daqui a uns dias.</small></p>':bt_('entrar','Ir para a balada'));
+ return `<h3>🪩 Na balada</h3><p>🍺 Bebedeira: <b>${b.n}/100</b></p><div style="height:16px;border-radius:8px;background:#8884;overflow:hidden"><div style="height:100%;width:${b.n}%;background:${b.n>75?'#c62828':b.n>50?'#f9a825':'#2e7d32'}"></div></div><p><small>Se passar de 100, ficas bêbado.</small></p><p>${b.msg||'A música está alta e já te reconheceram.'}</p>`+bt_('papo','💬 Conversar (toma um gole)')+bt_('beber','🍹 Beber um copo')+bt_('auto','✍️ Autografar papéis')+bt_('ficar','💋 Ficar com alguém')+bt_('agua','💧 Beber água')+bt_('sair','🏠 Ir para casa')}
+function baladaFim(){const b=K.bal,e=ex(),r=Math.random();b.on=0;e.en=20;
+ if(r<.05){K.fim=true;b.msg='🕯️ Saíste bêbado e foste assassinado no caminho. A carreira acabou.'}
+ else if(r<.25){K.att=K.att.map(x=>Math.max(30,x-6));e.les=20;e.lesN='acidente';b.msg='🚑 Sofreste um acidente. Perdeste muito overall e ficas 20 dias fora.'}
+ else if(r<.6){K.conf=Math.max(0,K.conf-20);K.fj=Math.max(0,(K.fj??50)-20);K.castigo=carimbo()+14;b.msg='📸 Fizeste um escândalo. Perdeste fama e confiança, e ficas no banco por 14 dias.'}
+ else b.msg='😴 Acordaste com dor de cabeça, mas não aconteceu nada.';
+ diz(b.msg);if(!K.fim)passaDia();dispensa()}
+document.addEventListener('click',ev=>{const t=ev.target.closest?.('[data-bal]');if(!t||!K||K.tec||K.idade<18||!K.bal)return;
+ const a=t.dataset.bal,b=K.bal,d=(min,max)=>min+Math.floor(Math.random()*(max-min+1)),um=x=>x[d(0,x.length-1)];
+ if(a=='entrar'){Object.assign(b,{on:1,n:0,papo:0,auto:0,s:carimbo(),msg:''});ex().en=Math.max(0,ex().en-10)}
+ else if(!b.on)return;
+ else if(a=='papo'){b.papo++;b.n+=d(8,22);b.msg=um(['Um adepto quer saber do próximo jogo.','Um empresário elogia o teu drible.','Alguém diz que o teu rival joga melhor. Riste.','Um antigo colega de escola apareceu.','A conversa sobre música foi ótima.'])}
+ else if(a=='beber'){b.n+=d(18,30);b.msg='Mais um copo…'}
+ else if(a=='auto'){if(b.auto)b.msg='Já autografaste tudo por hoje.';else{b.auto=1;K.fj=Math.min(100,(K.fj??50)+5);K.conf=Math.min(100,K.conf+2);b.msg=`Assinaste vários papéis. Os fãs adoraram. Fama: ${K.fj}/100.`}}
+ else if(a=='ficar'){if(b.papo<2)b.msg='Conversa mais um pouco primeiro.';else if(Math.random()<.6){b.msg='💋 Rolou um beijo.';const t_=K.tel;if(t_?.par&&Math.random()<.5){b.msg+=` ${t_.par.n} soube e terminou contigo.`;t_.par=null}}else b.msg='Levaste um fora.'}
+ else if(a=='agua'){b.n=Math.max(0,b.n-d(5,10));b.msg='Água. Boa escolha.'}
+ else if(a=='sair'){b.on=0;b.msg=`Foste para casa inteiro, depois de ${b.papo} conversa(s).`}
+ if(b.on&&b.n>100)baladaFim();
+ gr();ver()});
+</script>
+<script>
+/* ===== personalização ===== */
+(()=>{const OP={
+cor:['Cor principal',{Verde:'#0b6b3a',Azul:'#1d4ed8',Vermelho:'#b91c1c',Roxo:'#6d28d9',Rosa:'#be185d',Laranja:'#b45309',Preto:'#374151'}],
+det:['Cor dos detalhes',{Amarelo:'#ffd83d',Branco:'#e5e7eb',Ciano:'#22d3ee',Laranja:'#fb923c',Rosa:'#f472b6'}],
+fundo:['Fundo',{'Do tema':'',Gramado:'repeating-linear-gradient(90deg,transparent 0 48px,#16a34a22 48px 96px)',Noite:'radial-gradient(circle at 50% 0,#3b82f655,transparent 65%)',Ouro:'linear-gradient(160deg,#eab30844,transparent 55%)'}],
+letra:['Tipo de letra',{Normal:'',Arredondada:'ui-rounded,"Comic Sans MS",cursive',Clássica:'Georgia,serif','Estilo placar':'ui-monospace,monospace'}],
+tam:['Tamanho',{Normal:'1',Pequeno:'.9',Grande:'1.12','Muito grande':'1.25'}],
+botao:['Botões',{Arredondados:'',Quadrados:'3px',Pílula:'999px'}]};
+let P={};try{P=JSON.parse(localStorage.getItem('amapers'))||{}}catch(e){}
+const est=document.createElement('style');document.head.append(est);
+const val=k=>OP[k][1][P[k]]??Object.values(OP[k][1])[0];
+function aplica(){const c=val('cor'),y=val('det'),f=val('fundo'),l=val('letra'),z=val('tam'),r=val('botao');let css='';
+ if(P.cor)css+=`:root,:root[data-theme]{--g:${c}!important;--on:#fff!important}main h1{background:${c}!important}button.p,.tv .nav button[aria-pressed=true]{background:${c}!important;color:#fff!important}button.p small,#acoes button.p small{color:#fff!important}`;
+ if(P.det)css+=`:root,:root[data-theme]{--y:${y}!important}main h1,.tv h4,#v h3{border-color:${y}!important}`;
+ if(f)css+=`body,.tv{background-image:${f}!important}`;
+ if(l)css+=`body,.tv,button,select,input,dialog{font-family:${l}!important}`;
+ if(z!='1')css+=`main,.tv,dialog{zoom:${z}}`;
+ if(r)css+=`button{border-radius:${r}!important}`;
+ est.textContent=css}
+const d=document.createElement('dialog');d.id='perso';document.body.append(d);
+function tela_(){d.innerHTML=`<h3>🎨 Personalizar</h3>${Object.entries(OP).map(([k,[t,o]])=>`<p><label>${t}<br><select data-p="${k}" style="width:100%">${Object.keys(o).map(n=>`<option ${P[k]==n?'selected':''}>${n}</option>`).join('')}</select></label></p>`).join('')}<p><button data-r="1" style="width:100%">Voltar ao original</button></p><button class="p" data-f="1" style="width:100%">Pronto</button>`}
+const salvar=()=>{try{localStorage.setItem('amapers',JSON.stringify(P))}catch(e){}aplica()};
+d.onchange=e=>{const k=e.target.dataset.p;if(!k)return;e.stopPropagation();P[k]=e.target.value;salvar()};
+d.onclick=e=>{if(e.target.dataset.f)d.close();if(e.target.dataset.r){P={};salvar();tela_()}};
+window.abrePerso=()=>{tela_();d.showModal()};aplica()})();
+</script>
+<style>
+#v23{position:fixed;inset:0;z-index:17;overflow:auto;background:var(--bg);color:var(--t);padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 60px}
+#v23 .c23,.b23{background:var(--s);border:1px solid var(--l);border-radius:14px;padding:10px 12px;margin:8px 0}
+#v23 button{min-height:44px;margin:3px 0}#v23 button:disabled{opacity:.4}
+#v23 input,#v23 select,#v23 textarea{width:100%;box-sizing:border-box;font:inherit}
+.g23{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.p small,#v23 button[aria-pressed=true] small{color:#fff!important}
+#toast23{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:2000;background:#2b2100;color:#ffd83d;border:2px solid #ffd83d;border-radius:14px;padding:12px;text-align:center;font-weight:700;pointer-events:none}
+.gol23{position:relative;height:200px;border:8px solid #fff;border-bottom:0;background:repeating-linear-gradient(45deg,#0000 0 11px,#ffffff30 11px 12px),repeating-linear-gradient(-45deg,#0000 0 11px,#ffffff30 11px 12px),#17733f;margin-top:10px}
+.gol23 .al{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr}
+.gol23 .al button{background:transparent!important;border:2px dashed #ffffff88!important;color:#fff;margin:4px!important;font-size:1.4rem}
+.gol23 i{position:absolute;font-style:normal;transform:translate(-50%,-50%);transition:left .35s,top .35s;pointer-events:none}
+</style>
+<script>
+/* ===== VERSÃO 23: gestão do clube, patrimônio, pênaltis, conquistas, anais e backup ===== */
+(()=>{
+const $i=x=>document.getElementById(x),lim=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd_=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const um=v=>'R$ '+(Math.round(v*100)/100).toLocaleString('pt-BR')+' mi';
+const le=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},poe=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let tela23=null,pag='',aviso='',pen=null;
+
+/* ---------- dados guardados dentro da carreira ---------- */
+const inf=()=>((K.inf??={})[K.club]??={est:0,ct:0,base:0,renda:0,jovem:0});
+const bens=()=>K.bens??={tem:{},pou:0,neg:0};
+
+/* ---------- táticas ---------- */
+const TAT={eq:['⚖️ Equilibrado','Sem mudanças.'],of:['⚔️ Ofensivo','Mais gols teus e do adversário.'],re:['🧱 Retranca','Menos gols dos dois lados.'],pr:['🔥 Pressão alta','Time mais forte, mas cansa mais.'],ca:['⚡ Contra-ataque','Ótimo contra times mais fortes, ruim contra mais fracos.']};
+const placar0=placar;
+placar=function(a,b,neutro,sel){
+ if(!K?.tec||!K.club||sel||(a!=K.club&&b!=K.club))return placar0(a,b,neutro,sel);
+ const t=K.tat||'eq',w=K.w.s,antes=w[K.club],adv=a==K.club?b:a,eu=a==K.club?0:1;
+ const bonus=t=='pr'?2:t=='ca'?((w[adv]??60)-(antes??60)>=4?3:-2):0;
+ w[K.club]=(antes??60)+bonus;const r=placar0(a,b,neutro,sel);if(antes===undefined)delete w[K.club];else w[K.club]=antes;
+ const R=Math.random;
+ if(t=='of'){if(R()<.3)r[eu]++;if(R()<.25)r[1-eu]++}
+ if(t=='re'){if(R()<.35)r[1-eu]=Math.max(0,r[1-eu]-1);if(R()<.25)r[eu]=Math.max(0,r[eu]-1)}
+ return r};
+const desgaste0=desgaste;
+desgaste=function(){desgaste0();if(!K.sq||!K.club)return;const d=inf().ct*3-(K.tat=='pr'?6:0);for(const j of K.sq)if(j.t)j.en=lim(j.en+d,20,100)};
+
+/* ---------- estádio ---------- */
+const BILHETE=[0,.1,.2,.35,.5,.7],CUSTO={est:[3,6,12,20,30],ct:[2,5,9,14,20],base:[2,4,8,12,18]};
+const fecha0=fecha;
+fecha=function(m,x,y){fecha0(m,x,y);if(!K)return;
+ const c=K.w.c[m.c];if(c.sel||!K.club||(m.a!=K.club&&m.b!=K.club))return;
+ const casa=m.a==K.club,f=casa?x:y,s=casa?y:x,adv=casa?m.b:m.a;
+ const r=((K.rivais??={})[adv]??={v:0,e:0,d:0,gp:0,gc:0});r[f>s?'v':f<s?'d':'e']++;r.gp+=f;r.gc+=s;
+ if(f>s&&(!K.maior||f-s>K.maior.s||f-s==K.maior.s&&f>K.maior.f))K.maior={s:f-s,f,t:`${K.club} ${f} x ${s} ${adv} (${c.n}, ${K.ano})`};
+ if(K.tec&&casa&&!m.neutro){const v=BILHETE[inf().est];K.caixa+=v;inf().renda+=v}};
+
+/* ---------- patrimônio do jogador (valores em R$ mil) ---------- */
+const BENS={carro:['🚗 Carro esportivo',200,'+5 de confiança na compra'],ap:['🏢 Apartamento',600,'+1 de energia por dia'],praia:['🏖️ Casa na praia',2000,'+2 de energia por dia'],escola:['🏫 Escolinha de futebol',5000,'+1 ponto de treino por mês'],jato:['🛩️ Jatinho',15000,'+2 de energia por dia e confiança mínima 40']};
+const dia0=diaFisico;
+diaFisico=function(){dia0();if(!K.bens)return;const t=K.bens.tem,e=ex();
+ e.en=Math.min(100,e.en+(t.ap?1:0)+(t.praia?2:0)+(t.jato?2:0));
+ if(t.escola&&K.day%30==15)K.pts++;if(t.jato&&K.conf<40)K.conf=40};
+
+/* ---------- anais: campeões de cada ano ---------- */
+const DESTAQUE=/^(Amadorão Série|Copa Amadora$|Libertadores$|Sul-Americana$|Champions League$|Intercontinental$|Super Mundial de Clubes$|Copa do Mundo$|Copa América$|Eurocopa$|Liga (Inglaterra|Espanha|Itália|Alemanha|França)$)/;
+const ano0=fimAno;
+fimAno=function(){const ano=K.ano,l=K.w.c.filter(c=>c.champ&&DESTAQUE.test(c.n)).map(c=>[c.n,c.champ]);
+ ano0();
+ const bola=K.gala?.r.find(x=>x.t=='Bola de Ouro')?.n;
+ (K.anais??=[]).unshift({ano,l,bola});K.anais.length=Math.min(K.anais.length,30);
+ if(!K.tec&&K.bens){const b=K.bens;
+  if(b.pou){const g=Math.round(b.pou*.08);b.pou+=g;diz('🏦 Poupança rendeu '+grana(g))}
+  if(b.neg){const g=Math.round(b.neg*(Math.random()*.75-.3));b.neg+=g;diz(`🏪 Teu negócio ${g>=0?'lucrou':'perdeu'} ${grana(Math.abs(g))}`)}}};
+
+/* ---------- conquistas ---------- */
+const reg_=()=>[...Object.values(K.h),K.sel],soma=k=>reg_().reduce((a,r)=>a+r[k],0),tit=()=>reg_().flatMap(r=>r.t);
+const lenda=()=>Object.values(K.leg||{}).some(l=>l.ok);
+const CQ=[
+['j1','👕','Estreia','Jogar a primeira partida',()=>!K.tec&&soma('j')>=1],
+['g1','⚽','Primeiro gol','Marcar um gol na carreira',()=>!K.tec&&soma('g')>=1],
+['g50','🔥','Artilheiro','Marcar 50 gols',()=>!K.tec&&soma('g')>=50],
+['g200','💥','Máquina de gols','Marcar 200 gols',()=>!K.tec&&soma('g')>=200],
+['g500','👑','Quinhentos','Marcar 500 gols',()=>!K.tec&&soma('g')>=500],
+['a100','🎯','Garçom','Dar 100 assistências',()=>!K.tec&&soma('a')>=100],
+['t1','🏆','Primeira taça','Ganhar um título como jogador',()=>!K.tec&&tit().length>=1],
+['t15','🗄️','Sala cheia','Ganhar 15 títulos como jogador',()=>!K.tec&&tit().length>=15],
+['bola','🪩','Melhor do mundo','Ganhar a Bola de Ouro',()=>!K.tec&&bolas()>=1],
+['copa','🌎','Campeão do mundo','Ganhar a Copa do Mundo como jogador',()=>!K.tec&&K.sel.t.some(t=>t.startsWith('Copa do Mundo'))],
+['rico','💰','Milionário','Ter R$ 10 mi guardados',()=>!K.tec&&(K.ex?.banco??0)>=10000],
+['imp','🏖️','Boa vida','Comprar todos os bens do patrimônio',()=>!K.tec&&Object.keys(BENS).every(k=>K.bens?.tem[k])],
+['lj','🗿','Lenda','Virar lenda de um clube',()=>lenda()],
+['v1','📋','Primeira vitória','Vencer como treinador',()=>K.tec&&K.ret.v>=1],
+['v100','💯','Cem vitórias','Vencer 100 jogos como treinador',()=>K.tec&&K.ret.v>=100],
+['tt1','🥇','Professor campeão','Ganhar um título como treinador',()=>K.tec&&titulosTec().length>=1],
+['tt15','🧠','Mestre','Ganhar 15 títulos como treinador',()=>K.tec&&titulosTec().length>=15],
+['lib','🌟','Dono da América','Ganhar a Libertadores como treinador',()=>K.tec&&titulosTec().includes('Libertadores')],
+['int','🌐','Dono do mundo','Ganhar o Intercontinental como treinador',()=>K.tec&&titulosTec().includes('Intercontinental')],
+['est','🏟️','Caldeirão','Levar o estádio ao nível 5',()=>K.tec&&K.club&&inf().est>=5],
+['obra','🏗️','Clube modelo','Estádio, CT e base no nível 5',()=>K.tec&&K.club&&inf().est>=5&&inf().ct>=5&&inf().base>=5],
+['pen','🥅','Sangue frio','Vencer uma disputa de pênaltis',null]];
+let fila=[],mostrando=false;
+function toast(){if(mostrando||!fila.length)return;mostrando=true;const d=document.createElement('div');d.id='toast23';d.textContent=fila.shift();document.body.append(d);setTimeout(()=>{d.remove();mostrando=false;toast()},2600)}
+function ganha(id){const f=le('amaconq',{});if(f[id])return;const c=CQ.find(x=>x[0]==id);f[id]=1;poe('amaconq',f);fila.push(`${c[1]} Conquista: ${c[2]}`);toast()}
+function confere(){if(!K)return;const f=le('amaconq',{});for(const c of CQ){if(f[c[0]]||!c[4])continue;let ok=false;try{ok=c[4]()}catch(e){}if(ok)ganha(c[0])}}
+
+/* ---------- disputa de pênaltis ---------- */
+function novaPen(meu,treino){const outros=Object.keys(S.T).filter(n=>n!=meu);pen={meu,adv:outros[rnd_(0,outros.length-1)],a:[],b:[],vez:0,fim:'',msg:'Escolhe o canto para bater',treino,trava:false,bola:[50,112],gk:[50,62]}}
+const soma_=l=>l.filter(Boolean).length;
+function decide(){const a=soma_(pen.a),b=soma_(pen.b),na=pen.a.length,nb=pen.b.length;
+ if(na<=5&&nb<=5){if(a>b+(5-nb))return 'v';if(b>a+(5-na))return 'd'}
+ if(na==nb&&na>=5&&a!=b)return a>b?'v':'d';return ''}
+const POSX=[17,50,83],POSY=[27,73];
+function bate(z){if(!pen||pen.fim||pen.trava)return;pen.trava=true;const bato=pen.vez==0,outro=rnd_(0,5),chute=bato?z:outro,pulo=bato?outro:z;
+ const fora=chute<3&&Math.random()<.12,defesa=!fora&&(chute==pulo?Math.random()<.78:chute%3==pulo%3&&Math.random()<.25),gol=!fora&&!defesa;
+ pen.bola=fora?[POSX[chute%3],-8]:[POSX[chute%3],POSY[chute/3|0]];pen.gk=[POSX[pulo%3],POSY[pulo/3|0]];
+ const i=document.querySelectorAll('.gol23 i');if(i.length==2){Object.assign(i[0].style,{left:pen.gk[0]+'%',top:pen.gk[1]+'%'});Object.assign(i[1].style,{left:pen.bola[0]+'%',top:pen.bola[1]+'%'})}
+ const esta=pen;
+ setTimeout(()=>{if(pen!=esta)return;(bato?pen.a:pen.b).push(gol);pen.msg=gol?(bato?'⚽ GOL!':'😣 Gol deles.'):fora?(bato?'Pra fora!':'🙌 Chutaram pra fora!'):(bato?'🧤 O goleiro pegou!':'🧤 DEFENDESTE!');
+  pen.vez=1-pen.vez;pen.fim=decide();
+  if(pen.fim){pen.msg+=pen.fim=='v'?' Vitória! 🏆':' Derrota.';if(pen.fim=='v'){ganha('pen');if(pen.treino&&K&&!K.tec){K.pts+=3;pen.msg+=' +3 pontos de treino.';gr()}}}
+  setTimeout(()=>{if(pen!=esta)return;pen.trava=false;pen.bola=[50,112];pen.gk=[50,62];desenha()},pen.fim?0:700);desenha()},600)}
+
+/* ---------- páginas ---------- */
+const bt=(a,t,x='')=>`<button data-x23="${a}" ${x}>${t}</button>`;
+const PAG={
+clube(){if(!K?.tec||!K.club)return'<p>Precisas de um clube.</p>';const i=inf();elencoT_();descansa();
+ const obra=(k,ic,n,d)=>`<div class="c23"><b>${ic} ${n}</b> · nível ${i[k]}/5<br><small>${d}</small><br><progress max="5" value="${i[k]}" style="width:100%"></progress>${i[k]<5?bt('obra:'+k,`Ampliar por ${um(CUSTO[k][i[k]])}`,`class="p" style="width:100%" ${K.caixa<CUSTO[k][i[k]]?'disabled':''}`):'<b>✅ Nível máximo</b>'}</div>`;
+ return `<h2>🏟️ Gestão do ${limpa(K.club)}</h2><p>💰 Caixa: <b>${um(K.caixa)}</b></p><h3>Tática</h3><div class="c23">${Object.entries(TAT).map(([k,[n,d]])=>bt('tat:'+k,`${n}<br><small>${d}</small>`,`aria-pressed="${(K.tat||'eq')==k}" style="width:100%"`)).join('')}</div><h3>Obras</h3>`+
+ obra('est','🏟️','Estádio',`Cada jogo em casa rende ${um(BILHETE[i.est])}. Já rendeu ${um(i.renda)}.`)+obra('ct','🏋️','Centro de treinamento','Os titulares cansam menos depois de cada jogo.')+obra('base','🌱','Categorias de base','Quanto maior o nível, melhores os jovens revelados.')+
+ `<h3>Base</h3>${i.jovem==K.ano?'<p><small>Já revelaste um jovem este ano.</small></p>':bt('jovem','🌱 Revelar um jovem (1 por ano)','class="p" style="width:100%"')}<h3>Vender reservas (${K.sq.length} no elenco)</h3>`+
+ K.sq.map((j,n)=>j.t?'':`<div class="c23"><b>${j.n}</b> · ${j.pos} ${j.q>0?'+':''}${j.q}${bt('vende:'+n,'Vender por '+um(valor(j)),`style="width:100%" ${K.sq.length<=16||!janela(K.day)?'disabled':''}`)}</div>`).join('')+`<p><small>Vendas só com a janela aberta e com mais de 16 jogadores.</small></p>`},
+bens(){if(!K||K.tec)return'<p>Abre a carreira de jogador.</p>';const b=bens(),e=ex(),pode=!K.fim&&stamp()-(K.penT??-99)>=7;
+ return `<h2>💎 Patrimônio</h2><p>💰 Na conta: <b>${grana(e.banco)}</b></p><h3>Treino de pênaltis</h3>${pode?bt('treino','🥅 Treinar (vitória dá +3 pontos)','class="p" style="width:100%"'):'<p><small>Volta daqui a uns dias.</small></p>'}<h3>Investimentos</h3>`+
+ [['pou','🏦 Poupança','Rende 8% por ano, sem risco.'],['neg','🏪 Negócio próprio','Por ano, de -30% a +45%.']].map(([k,n,d])=>`<div class="c23"><b>${n}</b>: ${grana(b[k])}<br><small>${d}</small><div class="g23">${bt('inv:'+k+':100','Aplicar R$ 100 mil',e.banco<100?'disabled':'')}${bt('inv:'+k+':1000','Aplicar R$ 1 mi',e.banco<1000?'disabled':'')}${bt('inv:'+k+':tudo','Aplicar tudo',e.banco<1?'disabled':'')}${bt('tira:'+k,'Resgatar tudo',b[k]<1?'disabled':'')}</div></div>`).join('')+'<h3>Bens</h3>'+
+ Object.entries(BENS).map(([k,[n,v,d]])=>`<div class="c23"><b>${n}</b><br><small>${d}</small><br>${b.tem[k]?'✅ Teu':bt('bem:'+k,'Comprar por '+grana(v),`style="width:100%" ${e.banco<v?'disabled':''}`)}</div>`).join('')},
+tacas(){return '<h2>🏆 Troféus do mundo</h2>'+galeria().replace('<details>','<details open>')},
+conq(){const f=le('amaconq',{}),n=CQ.filter(c=>f[c[0]]).length;
+ return `<h2>🏅 Conquistas</h2><p>${n} de ${CQ.length}</p><progress max="${CQ.length}" value="${n}" style="width:100%"></progress><div class="g23">${CQ.map(c=>`<div class="c23" style="text-align:center;${f[c[0]]?'border-color:#ffd83d;border-width:2px':'opacity:.45'}"><div style="font-size:2rem">${f[c[0]]?c[1]:'🔒'}</div><b>${c[2]}</b><br><small>${c[3]}</small></div>`).join('')}</div>`},
+anais(){if(!K)return'';const r=Object.entries(K.rivais||{}).sort((a,b)=>(b[1].v+b[1].e+b[1].d)-(a[1].v+a[1].e+a[1].d)).slice(0,12);
+ return `<h2>📜 Anais da carreira</h2>${K.maior?`<div class="c23">💥 <b>Maior goleada</b><br>${K.maior.t}</div>`:''}<h3>Retrospecto</h3>${r.length?r.map(([n,x])=>`<div class="c23"><b>${n}</b><br>${x.v}V ${x.e}E ${x.d}D · gols ${x.gp} x ${x.gc}</div>`).join(''):'<p>Joga algumas partidas primeiro.</p>'}<h3>Campeões por ano</h3>${(K.anais||[]).map((a,i)=>`<details class="c23" ${i?'':'open'}><summary><b>${a.ano}</b>${a.bola?' · Bola de Ouro: '+a.bola:''}</summary>${a.l.map(([c,t])=>`<p><small>${c}</small><br>${t}</p>`).join('')}</details>`).join('')||'<p>Aparece no fim da primeira temporada.</p>'}`},
+pen(){if(!pen){const meu=S.meu||'Kimimame';return `<h2>🥅 Disputa de pênaltis</h2><p>Teu time<br><select id="pt23">${Object.keys(S.T).sort().map(n=>`<option value="${n}" ${n==meu?'selected':''}>${n}</option>`).join('')}</select></p>${bt('pcomeca','Começar','class="p" style="width:100%"')}`}
+ const bolinhas=l=>Array.from({length:Math.max(5,l.length)},(_,i)=>l[i]==null?'⚪':l[i]?'🟢':'🔴').join('');
+ return `<h2>🥅 Pênaltis</h2><div class="c23" style="text-align:center"><b>${limpa(pen.meu)} ${soma_(pen.a)} x ${soma_(pen.b)} ${limpa(pen.adv)}</b><br>${bolinhas(pen.a)}<br>${bolinhas(pen.b)}</div><p role="status" style="text-align:center"><b>${pen.msg}</b></p>${pen.fim?bt(pen.treino?'aba:bens':'pnova',pen.treino?'Voltar':'Jogar de novo','class="p" style="width:100%"'):`<p style="text-align:center"><small>${pen.vez?'Tua vez de defender: para onde pulas?':'Tua vez de bater: onde chutas?'}</small></p>`}<div class="gol23"><div class="al">${[0,1,2,3,4,5].map(z=>bt('z:'+z,'＋',pen.fim||pen.trava?'disabled':`aria-label="${['Alto esquerda','Alto meio','Alto direita','Baixo esquerda','Baixo meio','Baixo direita'][z]}"`)).join('')}</div><i style="left:${pen.gk[0]}%;top:${pen.gk[1]}%;font-size:3rem">🧤</i><i style="left:${pen.bola[0]}%;top:${pen.bola[1]}%;font-size:1.8rem">⚽</i></div><div style="height:50px"></div>`},
+backup(){return `<h2>💾 Backup</h2><p>Guarda <b>todas</b> as carreiras, fotos, conquistas e ajustes. Usa antes de trocar de celular ou desinstalar o app.</p>${bt('gera','1. Gerar meu backup','class="p" style="width:100%"')}<textarea id="bk23" rows="6" placeholder="O backup aparece aqui. Para restaurar, cola um backup aqui."></textarea><div class="g23">${bt('copia','Copiar')}${bt('baixa','Baixar arquivo')}</div><p>Restaurar de um arquivo<br><input id="bf23" type="file" accept=".json,.txt,application/json"></p>${bt('volta','2. Restaurar o que está na caixa','style="width:100%"')}<p><small>Restaurar substitui o que está neste aparelho. Só cola backups teus.</small></p>`}};
+const stamp=()=>K.ano*400+K.day,valor=j=>Math.round(Math.max(.2,(j.q+7)*.35)*10)/10;
+const CHAVE=/^(amagato|simfut5|jog1|tec1|amaslots|amaslot[1-7]|amaconq|fotos|amapers|amasom|amaid|amacod|amatorneio2|amatema|amanovo|tut)$/;
+function geraBackup(){const d={};for(const k of Object.keys(localStorage))if(CHAVE.test(k))d[k]=localStorage.getItem(k);return JSON.stringify({amadorao:23,d})}
+function restaura(txt){let o;try{o=JSON.parse(txt)}catch(e){return false}
+ const l=Object.entries(o?.amadorao&&o.d||{}).filter(([k,v])=>CHAVE.test(k)&&typeof v=='string');if(!l.length)return false;
+ const antes={};for(const k of Object.keys(localStorage))if(CHAVE.test(k))antes[k]=localStorage.getItem(k);
+ const troca=m=>{for(const k of Object.keys(localStorage))if(CHAVE.test(k))localStorage.removeItem(k);for(const [k,v] of m)localStorage.setItem(k,v)};
+ try{troca(l)}catch(e){troca(Object.entries(antes));return false}return true}
+
+function desenha(){if(!tela23)return;const y=tela23.scrollTop;tela23.innerHTML=bt('sair','‹ Voltar')+(aviso?`<p role="status"><b>${aviso}</b></p>`:'')+PAG[pag]();tela23.scrollTop=y}
+function abre(p){pag=p;aviso='';pen=null;if(!tela23){tela23=document.createElement('div');tela23.id='v23';document.body.append(tela23);
+  tela23.onchange=e=>{if(e.target.id!='bf23')return;const f=e.target.files[0];if(f)f.text().then(t=>$i('bk23').value=t)}}
+ desenha();tela23.scrollTop=0}
+function fecha23(){tela23.remove();tela23=null;pen=null;if(tt.style.display=='block')verT();else if(tela.style.display=='block')ver()}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-x23]');if(!b||b.disabled)return;const [a,x,y]=b.dataset.x23.split(':');
+ if(a=='abre')return abre(x);if(a=='sair')return fecha23();if(a=='z')return bate(+x);aviso='';
+ if(a=='pcomeca')novaPen($i('pt23').value);else if(a=='pnova')pen=null;else if(a=='aba'){pen=null;pag=x}
+ else if(a=='tat'){K.tat=x;gr()}
+ else if(a=='obra'){const i=inf(),v=CUSTO[x][i[x]];if(i[x]<5&&K.caixa>=v){K.caixa-=v;i[x]++;noticia(`${K.club} investe em obras`,`O clube ampliou ${({est:'o estádio',ct:'o centro de treinamento',base:'a base'})[x]} para o nível ${i[x]}.`,'compra');gr()}}
+ else if(a=='jovem'){const i=inf();if(i.jovem!=K.ano){i.jovem=K.ano;const q=i.base-3+rnd_(0,2),j={n:jogador(),pos:POS[rnd_(0,6)],q,t:0,en:100};elencoT_().push(j);aviso=`${j.n} (${j.pos} ${q>0?'+':''}${q}) subiu da base!`;diz('🌱 '+aviso);gr()}}
+ else if(a=='vende'){const j=K.sq[+x];if(j&&!j.t&&K.sq.length>16&&janela(K.day)){K.sq.splice(+x,1);K.caixa+=valor(j);aviso=`${j.n} vendido por ${um(valor(j))}.`;diz('💸 '+aviso);gr()}}
+ else if(a=='inv'){const e_=ex(),v=y=='tudo'?Math.floor(e_.banco):+y;if(v>0&&e_.banco>=v){e_.banco-=v;bens()[x]+=v;gr()}}
+ else if(a=='tira'){ex().banco+=bens()[x];bens()[x]=0;gr()}
+ else if(a=='bem'){const e_=ex(),v=BENS[x][1];if(!bens().tem[x]&&e_.banco>=v){e_.banco-=v;bens().tem[x]=1;if(x=='carro')K.conf=Math.min(100,K.conf+5);diz('🛍️ Comprou: '+BENS[x][0]);gr()}}
+ else if(a=='treino'){if(stamp()-(K.penT??-99)>=7){K.penT=stamp();gr();novaPen(K.club||K.nac,true)}pag='pen'}
+ else if(a=='gera'){const t=geraBackup();desenha();$i('bk23').value=t;return}
+ else if(a=='copia'){const c=$i('bk23');c.select();const ok=()=>b.textContent='✅ Copiado';navigator.clipboard?.writeText(c.value).then(ok).catch(()=>{if(document.execCommand('copy'))ok()});return}
+ else if(a=='baixa'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([$i('bk23').value||geraBackup()],{type:'application/json'}));l.download='amadorao-backup.json';l.click();return}
+ else if(a=='volta'){const t=$i('bk23').value.trim();if(b.textContent!='Toque de novo para substituir tudo'){b.textContent='Toque de novo para substituir tudo';return}
+  if(restaura(t))return location.reload();b.textContent='Backup inválido';return}
+ if(K&&tela23)confere();desenha()});
+
+/* ---------- botões nas telas ---------- */
+const ver0=ver;ver=function(){ver0();confere();const n=tela.querySelector('.nav');
+ if(K&&n&&aba=='jogador')n.insertAdjacentHTML('afterend',`<div class="g23" style="margin:8px 0">${bt('abre:bens','💎 Patrimônio','class="p"')}${bt('abre:anais','📜 Anais')}</div>`)};
+const verT0=verT;verT=function(){verT0();confere();const n=tt.querySelector('.nav');
+ if(K&&n&&abaT=='clube')n.insertAdjacentHTML('afterend',`<div class="g23" style="margin:8px 0">${K.club?bt('abre:clube','🏟️ Gestão do clube<br><small>'+TAT[K.tat||'eq'][0]+'</small>','class="p"'):''}${bt('abre:anais','📜 Anais')}</div>`)};
+/* o botão do menu guardou a função antiga de abrir: liga de novo à nova */
+$i('kj').onclick=()=>ver();
+$i('acoes').append(Object.assign(document.createElement('h2'),{textContent:'Extras'}));
+$i('acoes').insertAdjacentHTML('beforeend',bt('abre:pen','🥅 Pênaltis','class="p"')+bt('abre:conq','🏅 Conquistas','class="p"')+bt('abre:tacas','🏆 Troféus do mundo','class="p" style="grid-column:1/-1"')+bt('abre:backup','💾 Backup das carreiras','class="p" style="grid-column:1/-1"'));
+})();
+</script>
+<style>
+#gato,#vini{transform-origin:50% 100%;position:fixed;z-index:19;width:52px;height:auto;left:0;top:0;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;filter:drop-shadow(0 3px 3px #0006)}
+#gato.bravo{animation:bravo23 .12s linear infinite;filter:drop-shadow(0 0 8px #e11)}
+@keyframes bravo23{0%,100%{rotate:-12deg}50%{rotate:12deg}}
+</style>
+<script>
+/* ===== GATINHO PULADOR ===== */
+/* Polo é o gatinho e Vini é o boneco: os dois usam o mesmo pulo */
+const alvos=new Set();
+function bicho({id,nome,alt,chave,W,H,src,noAr,toque}){const g=new Image();g.id=id;g.alt=alt;g.draggable=false;g.src=src;
+let ligado=true;try{ligado=localStorage.getItem(chave)!='0'}catch(e){}
+let alvo=null,x=0,y=0,timer,bravo=false,ac;
+const raiz=()=>document.getElementById('v23')||(tt.style.display=='block'?tt:tela.style.display=='block'?tela:document.querySelector('main'));
+const visiveis=()=>[...raiz().querySelectorAll('button,summary')].filter(b=>{if(b.closest('.gol23'))return false;const r=b.getBoundingClientRect();return r.width>50&&r.height>0&&r.top>H*.7&&r.bottom<innerHeight&&getComputedStyle(b).visibility!='hidden'});
+const poe=(nx,ny)=>{x=nx;y=ny;g.style.left=x+'px';g.style.top=y+'px'};
+function pula(){clearTimeout(timer);timer=setTimeout(pula,4000+Math.random()*2500);
+ if(!ligado||bravo||document.hidden)return;
+ const l=visiveis().filter(b=>b!=alvo&&!alvos.has(b)),b=l[Math.random()*l.length|0];if(!b)return;
+ alvos.delete(alvo);alvo=b;alvos.add(b);const r=b.getBoundingClientRect(),nx=Math.max(2,Math.min(innerWidth-W-2,r.left+Math.random()*Math.max(0,r.width-W))),ny=r.top-H*.72,ax=x,ay=y;
+ poe(nx,ny);
+ if(noAr){g.src=noAr;setTimeout(()=>g.src=src,1400)}
+ g.animate?.(quadros(ax-nx,ay-ny,ny),{duration:1600,easing:'linear'})}
+/* pulo com peso: agacha, sobe freando, cai acelerando e amassa ao pousar (dx, dy = de onde saiu) */
+function quadros(dx,dy,ny){const base=Math.min(dy,0),topo=Math.min(base,Math.max(base-90,18-ny)),sobe=dy-topo,desce=-topo,ts=Math.sqrt(sobe),td=Math.sqrt(desce),meio=ts/(ts+td);
+ const q=(offset,px,py,sx,sy)=>({offset,transform:`translate(${px}px,${py}px) scale(${sx},${sy})`});
+ const k=[q(0,dx,dy,1,1),q(.14,dx,dy,1.25,.72)],N=24;
+ for(let i=0;i<=N;i++){const u=i/N,v=u<meio?1-u/meio:(u-meio)/(1-meio),py=topo+(u<meio?sobe:desce)*v*v,e=.22*v;
+  k.push(q(.18+.66*u,dx*(1-u),py,1-e*.7,1+e))}
+ k.push(q(.89,0,0,1.35,.65),q(.95,0,0,.93,1.1),q(1,0,0,1,1));return k}
+/* acompanha o botão quando a tela rola ou muda */
+function segue(){if(!ligado)return;if(!alvo?.isConnected||!raiz().contains(alvo)||!alvo.getClientRects().length){alvo=null;return pula()}
+ const r=alvo.getBoundingClientRect();if(r.top<0||r.top>innerHeight){alvo=null;return pula()}poe(x,r.top-H*.72)}
+/* miado bravo + "fsss", feitos pelo próprio aparelho */
+function miado(){try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();const t=ac.currentTime;
+ const o=ac.createOscillator(),f=ac.createBiquadFilter(),v=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();
+ o.type='sawtooth';o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(760,t+.18);o.frequency.exponentialRampToValueAtTime(230,t+.65);
+ lfo.frequency.value=34;lg.gain.value=55;lfo.connect(lg).connect(o.frequency);
+ f.type='bandpass';f.Q.value=2.5;f.frequency.setValueAtTime(900,t);f.frequency.linearRampToValueAtTime(1800,t+.2);f.frequency.linearRampToValueAtTime(800,t+.65);
+ v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.9,t+.05);v.gain.setValueAtTime(.9,t+.4);v.gain.exponentialRampToValueAtTime(.001,t+.7);
+ o.connect(f).connect(v).connect(ac.destination);o.start(t);lfo.start(t);o.stop(t+.72);lfo.stop(t+.72);
+ const n=ac.createBuffer(1,ac.sampleRate*.45|0,ac.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.5);
+ const s=ac.createBufferSource(),hp=ac.createBiquadFilter(),sv=ac.createGain();s.buffer=n;hp.type='highpass';hp.frequency.value=3000;sv.gain.value=.55;s.connect(hp).connect(sv).connect(ac.destination);s.start(t+.55)}catch(e){}}
+g.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(bravo)return;if(!toque)return setTimeout(pula,300);bravo=true;g.getAnimations?.().forEach(a=>a.cancel());g.classList.add('bravo');miado();navigator.vibrate?.(120);
+ /* espera o dedo sair antes de fugir, para o toque não apertar o botão de baixo */
+ setTimeout(()=>{g.classList.remove('bravo');bravo=false;pula()},900)});
+g.addEventListener('click',e=>e.stopPropagation());
+function liga(v){ligado=v;try{localStorage.setItem(chave,v?'1':'0')}catch(e){}g.style.display=v?'':'none';clearTimeout(timer);if(v){alvo=null;pula()}else{alvos.delete(alvo);alvo=null}}
+document.body.append(g);
+addEventListener('scroll',segue,true);addEventListener('resize',segue);setInterval(segue,300);
+/* botão nas configurações: clica para sumir, clica de novo para voltar */
+const a=document.getElementById('ajustes'),rotulo=()=>`${nome}: ${ligado?'aparecendo (tocar para esconder)':'escondido (tocar para voltar)'}`;
+new MutationObserver(()=>{if(a.querySelector('#c'+id))return;a.querySelector('[data-c="sair"]')?.insertAdjacentHTML('beforebegin',`<p><button type="button" id="c${id}" style="width:100%">${rotulo()}</button></p>`)}).observe(a,{childList:true});
+a.addEventListener('click',e=>{if(e.target.id=='c'+id){liga(!ligado);e.target.textContent=rotulo()}});
+g.style.display=ligado?'':'none';pula()}
+bicho({id:'gato',nome:'🐱 Polo',alt:'Gatinho',chave:'amagato',W:52,H:68,src:'data:image/webp;base64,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',toque:true});
+bicho({id:'vini',nome:'🎅 Vini',alt:'Boneco',chave:'amavini',W:58,H:76,src:'data:image/webp;base64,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',noAr:'data:image/webp;base64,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'});
 </script>
 </body></html>
