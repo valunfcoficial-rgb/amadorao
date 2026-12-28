@@ -751,11 +751,15 @@ function passaDia(){const d=K.day,hoje=K.w.m.filter(m=>m.d==d);for(const m of do
  K.day++;
  if(K.day==181){diz('A janela de transferências abriu.');propostas()}
  else if(janela(K.day)&&K.day%9==0)propostas();
- if(K.club&&K.conf<10&&K.st.j>25){diz('Demitido do '+K.club+'. Estás livre no mercado.');K.club=null;K.conf=50;propostas(true);propostas(true)}
+ dispensa();
  if(!K.club&&K.day%30==0)propostas(true);
  /* a premiação vem logo depois da final do Intercontinental: passa os dias que sobram (salário, treino) e fecha o ano */
  if(K.day>=360||K.w.c.some(c=>c.t=='inter'&&c.fim)){for(;K.day<360;K.day++)if(!K.tec)diaFisico();fimAno();return true}return false}
 const proximoMeu=()=>K.w.m.filter(m=>m.x==null&&meuJogo(m)).sort((a,b)=>a.d-b.d)[0];
+function dispensa(){if(K.tec||K.fim||!K.club||K.conf>20)return;const c=K.club;
+ const todos=paises().flatMap(l=>l.t.map(t=>({n:t.n,l:l.n}))).filter(t=>t.n!=c);
+ K.club=null;K.conf=50;ex().cap=false;K.props=[...todos].sort(()=>R()-.5).slice(0,3);
+ diz('❌ Foste dispensado do '+c+'. Tens 3 propostas na aba Propostas.');aba='transf'}
 function propostas(livre){if(K.tec){K.merc=null;return}const o=ovr(),media=K.st.j?K.st.nota/K.st.j:6,bonus=Math.round((media-6.3)*7)+(K.st.j>5?Math.min(5,(K.st.g+K.st.a)/K.st.j*5):0);
  const todos=paises().flatMap(l=>l.t.map(t=>({n:t.n,s:t.s,l:l.n}))).filter(t=>t.n!=K.club);
  let l=todos.filter(t=>t.s>=o-6+bonus&&t.s<=o+5+bonus);if(!l.length)l=[...todos].sort((a,b)=>Math.abs(a.s-o-bonus)-Math.abs(b.s-o-bonus)).slice(0,8);
@@ -817,7 +821,7 @@ function fimAno(){premios();if(!K.tec)fimContrato();
  mov.forEach(([n,d])=>K.br[n].d=d);
  K.ano++;if(!K.tec)K.idade++;if(K.idade>33)for(let i=0;i<K.idade-31;i++){const j=rnd(0,9);K.att[j]=Math.max(30,K.att[j]-1)}
  if(K.idade>=45){K.fim=true;diz('Aposentadoria obrigatória aos 45.')}
- K.props=[];novaTemp();if(!K.tec)novaMeta();if(!K.club){propostas(true);propostas(true)}}
+ K.props=[];novaTemp();if(!K.tec)novaMeta();if(!K.club){propostas(true);propostas(true)}dispensa()}
 const brasil=()=>Object.fromEntries(Object.entries(S.T).map(([n,t])=>[n,{d:t.d,s:t.s+(BIG.includes(n)?0:{A:0,B:3,C:6,D:8}[t.d])}]));
 /* salvamento antigo: mantém jogador e histórico, recomeça o ano atual */
 function migra(){if(K?.w&&!K.v26){for(const o of [C26,F26])for(const n in o)if(K.w.s[n]!=null&&(o==C26||!(n in C26)&&!LG.some(l=>l.t.some(t=>t.n==n))))K.w.s[n]=o[n];K.v26=1;gr()}if(K?.w&&!K.v7){const G={...GR,'(JV)Palmeiras':70};for(const n in G){if(K.br?.[n])K.br[n].s=G[n];if(K.w.s[n]!=null)K.w.s[n]=G[n]}K.v7=1;gr()}if(!K||K.w)return;K.v7=1;K.br=brasil();K.craques=[];K.props=[];K.q={};K.rep={};delete K.cup;delete K.copa;if(K.club&&!paises().some(l=>l.t.some(t=>t.n==K.club)))K.club=null;novaTemp();gr()}
@@ -1343,7 +1347,7 @@ function telAcao(a,i){const t=tel(),e=ex(),sobe=v=>K.conf=Math.max(0,Math.min(10
  if(a=='passa'){t.p=null;t.sms=''}
  if(a=='msg'&&t.par){if(stamp()-t.dia<3)t.sms='Sem resposta ainda. Dá uns dias.';else{t.dia=stamp();const ok=R()<(i==3?t.amor/100+.2:.75);t.amor=Math.max(0,Math.min(100,t.amor+(ok?(i==3?20:10):-10)));if(ok&&i==3)sobe(5);t.sms=ok?(i==3?'“Adorei o jantar!” (confiança +5)':'“Que fofo! 😊”'):'“Hmm… hoje não.”'}}
  if(a=='fim'){t.par=null;t.sms=''}
- gr();ver()}
+ dispensa();gr();ver()}
 function ver(){migra();if(K){K.av??=avPadrao();if(!ex().meta)novaMeta()}tela.className='tv';let o=bt('sair','‹ Menu')+(K?'':telaSlots());
  if(!K)o+=`<h3>Criar jogador</h3><p><input id="kn" placeholder="Nome" style="width:100%;box-sizing:border-box"></p><h3>Visual</h3><div id="avp" style="text-align:center">${boneco(avPadrao(),'#0b6b3a',null,180)}</div>${avForm(avPadrao())}<p>Nacionalidade <select id="kc">${op(NAC.map(x=>x.n),5)}</select></p><p>País onde começa <select id="kl">${op(['Amadorão',...LG.map(x=>x.n)],0)}</select></p><p>Posição <select id="kp">${op(POS,6)}</select></p><p>Idade <input id="ki" type="number" min="15" max="23" value="17"><br><small>Mínimo de idade: 15. Limite: 23.</small></p>${bt('novo','Continuar','class="p"')}`;
  else{const soma=K.att.reduce((a,b)=>a+b),falta=ovr()*10+5-soma,ab=janela(K.day),px=proximoMeu();
@@ -1704,14 +1708,14 @@ const faz=id=>{const [tipo,nome,fn]=ACOES[id],chave=tipo=='tec'?'tec1':'jog1';le
  return 'Feito: '+nome};
 const extras=()=>[['jog','Carreira de jogador'],['tec','Carreira de treinador']].map(([t,n])=>`<h4>${n}</h4>`+Object.entries(ACOES).filter(a=>a[1][0]==t).map(([id,a])=>`<p><button data-a="x" data-id="${id}" style="width:100%">${a[1]}</button></p>`).join('')).join('')+
  `<h4>Força de um time (temporada do menu)</h4><p><select id="ft" style="width:100%">${Object.keys(S.T).sort().map(n=>`<option value="${n}">${n} (${S.T[n].s})</option>`).join('')}</select></p><p><input id="fv" type="number" min="30" max="99" placeholder="30 a 99"> <button data-a="forca">Mudar força</button></p><h4>Código para outro jogador</h4><p><small>Marque o que o código vai dar.</small></p>${[[1,'Jogador: energia cheia e sem lesão'],[2,'Jogador: confiança 100'],[4,'Treinador: confiança do presidente 100'],[8,'Treinador: descansar o elenco']].map(([b,n])=>`<p><label><input type="checkbox" class="ac" value="${b}" style="min-height:0"> ${n}</label></p>`).join('')}<p>Treinador: dinheiro no caixa (R$ mi)<br><input id="gc" type="number" min="0" max="500" value="0"></p><p>Mudar força de um time<br><select id="gft" style="width:100%"><option value="">Nenhum</option>${Object.keys(S.T).sort().map(n=>`<option value="${n}">${n}</option>`).join('')}</select><br><input id="gfv" type="number" min="30" max="99" placeholder="Força de 30 a 99"></p>`;
-async function tagAdmin(dar){const id=$i('adm').value.trim().toUpperCase();
+async function tagAdmin(dar){const id=$i('tagid').value.trim().toUpperCase();
  if(!/^[A-Z0-9]{6}$/.test(id))aviso='ID com 6 letras ou números.';
  else try{const corpo=dar?JSON.stringify(potencia(assina('admin|'+id),chaveCriador,RN).toString(16)):undefined,
    r=await fetch(`${RANK_URL}/admins/${id}.json`,{method:dar?'PUT':'DELETE',body:corpo,signal:AbortSignal.timeout(8000)});
   aviso=r.ok?(dar?'Tag de admin dada para '+id+'.':'Tag de admin retirada de '+id+'.'):'O banco recusou. Libera "admins" nas regras do Firebase.'}
  catch(e){aviso='Sem conexão. Tente de novo.'}
  tela_()}
-const tela_=()=>{d.lastChild.innerHTML=(chaveCriador?`<h4>Tag de administrador</h4><p><input id="adm" maxlength="6" placeholder="ID da pessoa"></p><p><button data-a="admdar">Dar tag de admin</button> <button data-a="admtirar">Tirar tag</button></p>${aviso?`<p><b>${aviso}</b></p>`:''}`+extras()+`<p>ID do jogador<br><input id="ga" maxlength="6"></p><p>Quantos pontos?<br><input id="gp" type="number" min="0" max="1060" value="0"></p><p>Quanto dinheiro? (em R$ mil)<br><input id="gd" type="number" min="0" max="100000" value="0"><br><small>1000 = R$ 1 milhão. Use 0 no que não quiser dar.</small></p><p>Transferir para<br><select id="gt" style="width:100%"><option value="">Sem transferência</option>${clubes().map(l=>`<optgroup label="${l.n}">${l.t.map(t=>`<option value="${t.n}">${t.n}</option>`).join('')}</optgroup>`).join('')}</select></p><button class="p" data-a="gerar">Gerar código</button> <button data-a="trancar">Sair do modo admin</button>${codGerado?`<textarea readonly rows="4" style="width:100%" onclick="this.select()">${codGerado}</textarea><small>Toque no código para selecionar e copiar.</small>`:''}`:'<p><input id="sn" type="password" placeholder="Senha do admin"> <button class="p" data-a="entrar">Entrar</button></p>');if(aviso)d.lastChild.insertAdjacentHTML('afterbegin',`<p role="status"><b>${aviso}</b></p>`)};
+const tela_=()=>{d.lastChild.innerHTML=(chaveCriador?`<h4>Tag de administrador</h4><p><input id="tagid" maxlength="6" placeholder="ID da pessoa"></p><p><button data-a="admdar">Dar tag de admin</button> <button data-a="admtirar">Tirar tag</button></p>${aviso?`<p><b>${aviso}</b></p>`:''}`+extras()+`<p>ID do jogador<br><input id="ga" maxlength="6"></p><p>Quantos pontos?<br><input id="gp" type="number" min="0" max="1060" value="0"></p><p>Quanto dinheiro? (em R$ mil)<br><input id="gd" type="number" min="0" max="100000" value="0"><br><small>1000 = R$ 1 milhão. Use 0 no que não quiser dar.</small></p><p>Transferir para<br><select id="gt" style="width:100%"><option value="">Sem transferência</option>${clubes().map(l=>`<optgroup label="${l.n}">${l.t.map(t=>`<option value="${t.n}">${t.n}</option>`).join('')}</optgroup>`).join('')}</select></p><button class="p" data-a="gerar">Gerar código</button> <button data-a="trancar">Sair do modo admin</button>${codGerado?`<textarea readonly rows="4" style="width:100%" onclick="this.select()">${codGerado}</textarea><small>Toque no código para selecionar e copiar.</small>`:''}`:'<p><input id="sn" type="password" placeholder="Senha do admin"> <button class="p" data-a="entrar">Entrar</button></p>');if(aviso)d.lastChild.insertAdjacentHTML('afterbegin',`<p role="status"><b>${aviso}</b></p>`)};
 d.onclick=e=>{const a=e.target.dataset.a;if(!a)return;e.stopPropagation();aviso='';
  if(a=='entrar'){chaveCriador=abreCriador($i('sn').value);if(!chaveCriador)aviso='Senha errada.'}
  else if(a=='trancar'){chaveCriador=null;codGerado=''}
@@ -1859,7 +1863,9 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 </script>
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
-(()=>{const VERSAO_JOGO=14,NOVIDADES=[
+(()=>{const VERSAO_JOGO=16,NOVIDADES=[
+'❌ Jogador é dispensado com confiança 20 ou menos e recebe 3 propostas',
+'🔧 Corrigido o botão de dar tag de admin',
 '🛡️ Tag de ADMIN no ranking de treinadores, dada pelo criador'];
 const d=document.createElement('dialog');d.id='novidades';
 d.innerHTML=`<h3>O que há de novo</h3><p><b>Simulador do Amadorão · Atualização ${VERSAO_JOGO}</b></p>${NOVIDADES.map(x=>`<p>${x}</p>`).join('')}<form method="dialog"><button class="p" style="width:100%">Fechar</button></form>`;
