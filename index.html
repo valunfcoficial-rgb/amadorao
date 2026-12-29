@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO=80</script>
+<script>window.VERSAO_JOGO=83</script>
 <title>Simulador do Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -2216,6 +2216,206 @@ function fim(){para();const s=lado=='h'?0:1,d=placar[s]-placar[1-s];
 const poe=()=>{const k=$('ktec');if(k&&!$('onl')){const x=document.createElement('button');x.id='onl';x.className='p';x.textContent='⚔️ 1 v 1 online';x.style.gridColumn='1/-1';x.style.width='100%';x.onclick=abreOn;k.after(x)}};
 new MutationObserver(poe).observe(document.body,{childList:true,subtree:true});poe()}
 </script>
+<style>
+.co{position:fixed;inset:0;z-index:999;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 32px;background:var(--bg);color:var(--t)}
+.co>div{max-width:520px;margin:auto}.co select,.co input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:8px}
+.co .g{width:100%;margin:6px 0;min-height:48px}.co .jogo{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:8px 10px;margin:8px 0}
+.co .lin{display:flex;gap:8px;align-items:center}.co .lin>span{flex:1;min-width:0;overflow-wrap:anywhere}.co .lin>b+span{text-align:right}
+.co table{width:100%;border-collapse:collapse}.co td,.co th{padding:5px 3px;border-bottom:1px solid var(--l);text-align:center}.co td:nth-child(2){text-align:left}
+.co .taca{text-align:center}.co .cod{font-size:2rem;font-weight:800;letter-spacing:4px;text-align:center;user-select:all;margin:6px 0}
+</style>
+<script>
+/* ===== CAMPEONATO ONLINE: sala com código, 4 a 8 times, mata-mata ou pontos corridos ===== */
+(()=>{'use strict';const $=i=>document.getElementById(i),SEG=15,
+MODOS={m:'Mata-mata (ida e volta, final única)',p:'Pontos corridos (só ida)'},
+TACAS={copa:'Clássica',anfora:'Orelhuda',globo:'Globo',aneis:'Anéis',prato:'Prato',bacia:'Bacia',selecao:'Estrela'},
+METAIS={ouro:'Ouro',prata:'Prata',bronze:'Bronze',aco:'Aço'};
+let box=null,cod=null,sala=null,timer=null,anima=null,visto=-1,assinatura='',ocupado=false,enviando=false;
+
+const api=async(p,m,d)=>{const r=await fetch(`${RANK_URL}/salas/${p}.json`,{method:m||'GET',body:d===undefined?undefined:JSON.stringify(d),signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return r.json()};
+const bt=(id,t,x='')=>`<button id="${id}" class="p g" ${x}>${t}</button>`;
+const le=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}};
+const grava=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* tudo que vem da sala foi escrito por outro aparelho: limpa antes de mostrar */
+const trof=(t,tam)=>trofeuSVG(TACAS[t?.forma]?t.forma:'copa',METAIS[t?.metal]?t.metal:'ouro',tam);
+const nomeTaca=t=>limpo(t?.nome||'')||'Copa dos Amigos';
+/* na sala cabem os que jogam (4 a 8) e os que assistem (0 a 4); quem tem a=1 assiste */
+const assist=s=>Math.max(0,Math.min(4,+s.assist||0));
+const pessoas=s=>Object.entries(s.p||{}).filter(([,p])=>p?.t&&p.ts).sort((a,b)=>a[1].ts-b[1].ts||a[0].localeCompare(b[0])).slice(0,s.vagas+assist(s));
+const jogadores=s=>pessoas(s).filter(([,p])=>!p.a);
+const plateia=s=>pessoas(s).filter(([,p])=>p.a);
+const times=()=>Object.keys(brasil()).sort().map(n=>`<option value="${n}">${n}${estrelaG(n)}</option>`).join('');
+const inscricao=t=>({n:limpo(le('co_nome','')).trim()||'Treinador '+meuId,t,s:brasil()[t].s,j:elenco(t).slice(0,11),ts:{'.sv':'timestamp'}});
+
+const para=()=>{clearTimeout(timer);timer=null;clearInterval(anima);anima=null};
+function telaC(h){box.innerHTML=`<div>${bt('cosair','‹ Sair')}${h}<p id="coerr" role="status"></p></div>`;$('cosair').onclick=sair}
+const erro=t=>{const e=$('coerr');if(e)e.textContent=t??'Sem conexão. Confira a internet e as regras do Firebase.'};
+function fecha(){para();box?.remove();box=cod=sala=null}
+function sair(){const s=sala,c=cod;
+ if(c&&s&&!s.jogo&&!s.fim){ /* antes de começar, sair libera a vaga (ou encerra a sala, se for o dono) */
+  (s.dono==meuId?api(c+'/fim','PUT',true):api(c+'/p/'+meuId,'DELETE')).catch(()=>{});grava('co_sala',null)}
+ if(s?.jogo&&s.jogo.r>=s.jogo.fases.length||s?.fim)grava('co_sala',null);
+ fecha()}
+
+/* ---------- entrada: criar ou entrar ---------- */
+function inicio(){para();cod=sala=null;const salva=le('co_sala',null),op=(o,sel)=>Object.entries(o).map(([v,t])=>`<option value="${v}" ${v==sel?'selected':''}>${t}</option>`).join('');
+ telaC(`<h3>🌐 Campeonato online</h3><p>De 4 a 8 jogando e até 4 assistindo, cada um no seu celular. O campeão leva o troféu da sala.</p>
+ ${salva?bt('covolta','↩ Voltar para a sala '+limpo(salva)):''}
+ <p><label>Teu nome<br><input id="con" maxlength="20" value="${limpo(le('co_nome',''))}" placeholder="Treinador ${meuId}"></label></p>
+ <p><label>Teu time (se for jogar)<br><select id="cot">${times()}</select></label></p>
+ ${bt('conova','➕ Criar sala e gerar código')}
+ <div id="coform" hidden><h4>Nova sala</h4>
+ <p><label>Formato<br><select id="com">${op(MODOS,'m')}</select></label></p>
+ <p><label>Quantos jogam<br><select id="cov">${[4,5,6,7,8].map(n=>`<option>${n}</option>`).join('')}</select></label></p>
+ <p><label>Quantos assistem (máximo)<br><select id="coa">${[0,1,2,3,4].map(n=>`<option ${n==4?'selected':''}>${n}</option>`).join('')}</select></label></p>
+ <p><label>Você vai<br><select id="copp"><option value="0">⚽ Jogar</option><option value="1">👀 Só assistir</option></select></label></p>
+ <p><small>Quem entrar com o código aparece na sala e você escolhe quem joga e quem assiste.</small></p>
+ <p><small>No mata-mata com 4 times vai direto à semifinal. Com 5 a 8, há quartas de final antes, em ida e volta.</small></p>
+ <h4>Troféu da sala</h4>
+ <p><label>Nome<br><input id="contf" maxlength="30" placeholder="Copa dos Amigos"></label></p>
+ <p><label>Modelo<br><select id="cofo">${op(TACAS,'copa')}</select></label></p>
+ <p><label>Material<br><select id="come">${op(METAIS,'ouro')}</select></label></p>
+ <div class="taca" id="coprev"></div>${bt('cocria','🔢 Gerar o código')}</div>
+ <h4>Entrar numa sala</h4><p><input id="coc" maxlength="8" inputmode="numeric" autocomplete="off" placeholder="Código de 8 dígitos"></p>${bt('coentra','Entrar')}`);
+ const prev=()=>$('coprev').innerHTML=trof({forma:$('cofo').value,metal:$('come').value},130)+`<p><b>${limpo($('contf').value)||'Copa dos Amigos'}</b></p>`;
+ $('cofo').onchange=$('come').onchange=$('contf').oninput=prev;prev();
+ $('conova').onclick=()=>{$('coform').hidden=false;$('conova').hidden=true;$('coform').scrollIntoView({behavior:'smooth'})};
+ $('cocria').onclick=cria;$('coentra').onclick=entra;
+ if(salva)$('covolta').onclick=()=>abreSala(salva)}
+
+const trava=v=>{for(const i of ['cocria','coentra'])if($(i))$(i).disabled=v};
+async function cria(){const b=box;grava('co_nome',$('con').value);const eu=inscricao($('cot').value),assiste=$('copp').value=='1';
+ if(assiste&&!+$('coa').value)return erro('Para só assistir, deixe pelo menos 1 vaga de espectador.');
+ if(assiste)eu.a=1;const
+  s={tipo:'camp',dono:meuId,modo:$('com').value,vagas:+$('cov').value,assist:+$('coa').value,trofeu:{nome:limpo($('contf').value).trim(),forma:$('cofo').value,metal:$('come').value},p:{[meuId]:eu}},
+  c=String(10000000+(Math.random()*90000000|0));
+ trava(true);try{await api(c,'PUT',s);if(box!==b)return;abreSala(c)}catch(e){if(box===b){trava(false);erro()}}}
+
+async function entra(){const b=box,c=$('coc').value.replace(/\D/g,''),t=$('cot').value;grava('co_nome',$('con').value);
+ if(c.length!=8)return erro('O código tem 8 números.');
+ trava(true);const falha=m=>{if(box===b){trava(false);erro(m)}};
+ try{const s=await api(c);if(box!==b)return;
+  if(!s||s.tipo!='camp'||s.fim)return falha('Não achei essa sala.');
+  if(!s.p?.[meuId]){if(s.jogo)return falha('Esse campeonato já começou.');
+   const todos=pessoas(s);if(todos.length>=s.vagas+assist(s))return falha('A sala está cheia.');
+   /* entra jogando se houver vaga; senão entra assistindo (o criador pode trocar) */
+   const eu=inscricao(t);if(jogadores(s).length>=s.vagas)eu.a=1;
+   else if(jogadores(s).some(([,p])=>p.t==t)){if(plateia(s).length<assist(s))eu.a=1;else return falha('Esse time já foi escolhido. Pegue outro.')}
+   await api(c+'/p/'+meuId,'PUT',eu)}
+  if(box===b)abreSala(c)}catch(e){falha()}}
+
+/* ---------- acompanha a sala ---------- */
+function abreSala(c){para();cod=c;sala=null;visto=-1;assinatura='';ocupado=false;grava('co_sala',c);telaC('<h3>Carregando a sala…</h3>');olha()}
+async function olha(){const c=cod,b=box;if(!c||ocupado)return;ocupado=true;clearTimeout(timer);
+ try{const s=await api(c);if(cod!==c||box!==b)return;erro('');
+  if(!s||s.fim){grava('co_sala',null);sala=null;cod=null;telaC('<h3>A sala foi encerrada.</h3>');return}
+  sala=s;mostra()}catch(e){if(cod===c)erro()}finally{ocupado=false;if(cod===c&&box===b)timer=setTimeout(olha,1500)}}
+function mostra(){if(!sala.jogo)return saguao();
+ const r=sala.jogo.r||0;if(anima)return; /* rodada passando na tela: espera terminar */
+ if(visto<0){visto=r;return painel()}
+ if(r>visto){visto++;return rodada(visto-1)}
+ if(!assinatura.startsWith('painel'+r))painel()}
+
+/* ---------- sala de espera ---------- */
+function saguao(){const l=jogadores(sala),v=plateia(sala),dono=sala.dono==meuId,max=assist(sala);
+ if(!pessoas(sala).some(([id])=>id==meuId)){grava('co_sala',null);cod=null;return telaC('<h3>Você não está mais nessa sala.</h3>')}
+ visto=0; /* quem estava na sala de espera assiste desde a 1ª rodada */
+ const a='sala'+JSON.stringify([l,v]);if(a==assinatura)return;assinatura=a;
+ const repetido=l.find(([,p],i)=>l.findIndex(([,q])=>q.t==p.t)<i)?.[1].t,
+ aviso=l.length>sala.vagas?`Tem jogador demais: passe ${l.length-sala.vagas} para assistir.`:v.length>max?`Tem espectador demais: passe ${v.length-max} para jogar ou remova.`:repetido?`Dois jogadores com o ${limpo(repetido)}: passe um para assistir ou remova.`:'',
+ falta=sala.vagas-l.length,
+ cartaoP=([id,p])=>`<div class="jogo lin"><span><b>${limpo(p.n)}</b>${id==meuId?' (você)':''}<br><small>${p.a?'Espectador':limpo(p.t)}${id==sala.dono?' · criador':''}</small></span>${dono?`<button data-papel="${limpo(id)}" data-a="${p.a?0:1}">${p.a?'⚽ Jogar':'👀 Assistir'}</button>${id!=meuId?`<button data-tira="${limpo(id)}" aria-label="Remover">✕</button>`:''}`:''}</div>`;
+ telaC(`<div class="taca">${trof(sala.trofeu,100)}<h3>${nomeTaca(sala.trofeu)}</h3><p>${MODOS[sala.modo]||MODOS.m}</p></div>
+ <p style="text-align:center">Código da sala</p><div class="cod">${limpo(cod)}</div>${bt('cocopia','Copiar código')}
+ <h4>⚽ Jogadores (${l.length}/${sala.vagas})</h4>${l.map(cartaoP).join('')||'<p>Ninguém ainda.</p>'}
+ <h4>👀 Espectadores (${v.length}/${max})</h4>${v.map(cartaoP).join('')||'<p>Ninguém assistindo.</p>'}
+ ${dono?`${aviso?`<p><b>⚠️ ${aviso}</b></p>`:''}${bt('cocome','▶ Começar campeonato',falta||aviso?'disabled':'')}${falta>0&&!aviso?bt('cocpu',`Completar ${falta} vaga(s) com o computador`):''}`:`<p>${sala.p[meuId].a?'Você vai assistir.':'Você vai jogar.'} Aguardando o criador começar…</p>`}`);
+ box.querySelectorAll('[data-papel]').forEach(b=>b.onclick=()=>{b.disabled=true;api(cod+'/p/'+b.dataset.papel+'/a','PUT',+b.dataset.a).then(olha).catch(()=>{b.disabled=false;erro()})});
+ $('cocopia').onclick=e=>{const b=e.target;navigator.clipboard?.writeText(cod).then(()=>b.textContent='✅ Copiado').catch(()=>{})};
+ box.querySelectorAll('[data-tira]').forEach(b=>b.onclick=()=>api(cod+'/p/'+b.dataset.tira,'DELETE').then(olha).catch(()=>erro()));
+ if(dono){$('cocome').onclick=()=>comeca();if($('cocpu'))$('cocpu').onclick=()=>comeca(true)}}
+
+async function comeca(completa){const c=cod;if(enviando)return;enviando=true;
+ try{const s=await api(c);if(cod!==c)return;if(plateia(s).length>assist(s))return erro('Tem espectador demais.');
+  const l=jogadores(s).map(([id,p])=>({id,n:p.n,t:p.t,s:p.s,j:p.j}));
+  if(completa){const livres=Object.keys(brasil()).filter(t=>!l.some(x=>x.t==t)).sort(()=>Math.random()-.5);
+   while(l.length<s.vagas){const t=livres.pop();l.push({id:'',n:'Computador',t,s:brasil()[t].s,j:elenco(t).slice(0,11)})}}
+  if(l.length!=s.vagas||new Set(l.map(x=>x.t)).size!=l.length){erro('Confira os jogadores antes de começar.');return}
+  await api(c+'/jogo','PUT',{...sorteia(l,s.modo),r:0});assinatura='';olha()}
+ catch(e){erro()}finally{enviando=false}}
+
+/* ---------- sorteio: o criador calcula tudo e todos assistem rodada a rodada ---------- */
+const mistura=l=>{for(let i=l.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}return l};
+function partida(times,a,b){const g=[];
+ [a,b].forEach((x,lado)=>{const L=Math.exp(-1.25*Math.exp(Math.max(-1,Math.min(1,(times[x].s-times[lado?a:b].s)/18))));let p=Math.random(),n=0;
+  while(p>L&&n<6){p*=Math.random();n++;g.push({s:lado,m:1+(Math.random()*90|0),n:times[x].j?.[1+(Math.random()**.6*10|0)]||'Gol'})}});
+ return{a,b,g:g.sort((x,y)=>x.m-y.m)}}
+const gols=(j,s)=>(j.g||[]).filter(e=>e.s==s).length;
+/* pênaltis: 5 cobranças e depois alternadas */
+function penaltis(){let x=0,y=0;for(let i=0;i<5;i++){x+=Math.random()<.76;y+=Math.random()<.76}while(x==y){x+=Math.random()<.76;y+=Math.random()<.76}return[x,y]}
+function sorteia(lista,modo){const times=mistura([...lista]),n=times.length,fases=[];
+ if(modo=='p'){const v=times.map((_,i)=>i);if(n%2)v.push(-1);const m=v.length;
+  for(let r=0;r<m-1;r++){const jogos=[];let folga;
+   for(let i=0;i<m/2;i++){let a=v[i],b=v[m-1-i];if(a<0||b<0){folga=a<0?b:a;continue}if((r+i)%2)[a,b]=[b,a];jogos.push(partida(times,a,b))}
+   fases.push({nome:'Rodada '+(r+1),jogos,...(folga===undefined?{}:{folga})});v.splice(1,0,v.pop())}}
+ else{let vivos=times.map((_,i)=>i);
+  const idaVolta=(nome,pares)=>{const ida=pares.map(([a,b])=>partida(times,a,b)),volta=pares.map(([a,b])=>partida(times,b,a)),passam=[];
+   volta.forEach((v,k)=>{const i=ida[k],x=gols(i,0)+gols(v,1),y=gols(i,1)+gols(v,0),[a,b]=pares[k];v.agg=[y,x]; /* placar somado na ordem da volta */
+    if(x==y)v.pen=penaltis();passam.push(x>y||(x==y&&v.pen[1]>v.pen[0])?a:b)});
+   fases.push({nome:nome+' · ida',jogos:ida},{nome:nome+' · volta',jogos:volta});return passam};
+  if(n>4){const k=n-4,passam=idaVolta('Quartas de final',Array.from({length:k},(_,i)=>[vivos[i*2],vivos[i*2+1]]));vivos=mistura([...passam,...vivos.slice(k*2)])}
+  const f=idaVolta('Semifinal',[[vivos[0],vivos[1]],[vivos[2],vivos[3]]]),final=partida(times,f[0],f[1]);
+  if(gols(final,0)==gols(final,1))final.pen=penaltis();
+  fases.push({nome:'Final',jogos:[final]})}
+ return{times,fases}}
+
+/* ---------- tabela e campeão ---------- */
+function tabela(j,ate){const t=j.times.map((x,i)=>({i,p:0,J:0,v:0,e:0,d:0,gp:0,gc:0,ra:(i*7919)%101}));
+ for(const f of j.fases.slice(0,ate))for(const g of f.jogos||[]){const x=gols(g,0),y=gols(g,1);
+  for(const [k,pro,contra] of [[g.a,x,y],[g.b,y,x]]){const l=t[k];l.J++;l.gp+=pro;l.gc+=contra;if(pro>contra){l.v++;l.p+=3}else if(pro==contra){l.e++;l.p++}else l.d++}}
+ return t.sort((a,b)=>b.p-a.p||b.v-a.v||(b.gp-b.gc)-(a.gp-a.gc)||b.gp-a.gp||a.ra-b.ra)}
+function campeao(s){const j=s.jogo;if(s.modo=='p')return j.times[tabela(j,j.fases.length)[0].i];
+ const f=j.fases.at(-1).jogos[0];return j.times[(f.pen?f.pen[0]>f.pen[1]:gols(f,0)>gols(f,1))?f.a:f.b]}
+
+const lado=(x,fim)=>`<span><b>${limpo(x.t)}</b><br><small>${limpo(x.n)}${x.id==meuId?' (você)':''}</small></span>`;
+function cartao(j,g,min){const ate=(g.g||[]).filter(e=>e.m<=min),x=ate.filter(e=>e.s==0).length,y=ate.length-x,fim=min>=90;
+ return `<div class="jogo"><div class="lin">${lado(j.times[g.a])}<b style="font-size:1.3rem;white-space:nowrap">${x} x ${y}</b>${lado(j.times[g.b])}</div>
+ ${ate.map(e=>`<div style="text-align:${e.s?'right':'left'}"><small>⚽ ${e.m}' ${limpo(e.n)}</small></div>`).join('')}
+ ${fim&&g.agg?`<div style="text-align:center"><small>Somado: ${+g.agg[0]} x ${+g.agg[1]}</small></div>`:''}${fim&&g.pen?`<div style="text-align:center"><small>Pênaltis: <b>${+g.pen[0]} x ${+g.pen[1]}</b></small></div>`:''}</div>`}
+
+/* a rodada passa na tela em SEG segundos */
+function rodada(i){para();assinatura='rodada';const j=sala.jogo,f=j.fases[i],t0=Date.now();
+ telaC(`<h3 style="text-align:center">${limpo(f.nome)}</h3><p id="comin" style="text-align:center"></p><div id="cojg"></div>`);
+ let antes='';const passo=()=>{const min=Math.min(90,Math.floor((Date.now()-t0)/SEG/1000*90)),h=f.jogos.map(g=>cartao(j,g,min)).join('');
+  $('comin').textContent=min>=90?'Fim de jogo':min+"'";if(h!=antes)$('cojg').innerHTML=antes=h;
+  if(min>=90){clearInterval(anima);$('cojg').insertAdjacentHTML('afterend',bt('coseg','Continuar'));$('coseg').onclick=()=>{anima=null;assinatura='';mostra()};timer||(timer=setTimeout(olha,1500))}};
+ anima=setInterval(passo,200);passo();timer=setTimeout(olha,1500)}
+
+function painel(){const j=sala.jogo,r=j.r||0,fim=r>=j.fases.length,dono=sala.dono==meuId;assinatura='painel'+r;
+ let h=`<div class="taca">${trof(sala.trofeu,fim?180:80)}<h3>${nomeTaca(sala.trofeu)}</h3></div>`;
+ if(fim){const c=campeao(sala),eu=c.id==meuId;if(eu)conquista(c);
+  h+=`<div class="taca"><h2>🏆 ${limpo(c.t)} campeão!</h2><p>${eu?'<b>Você conquistou o troféu!</b> Ele fica guardado em 🏅 Conquistas.':limpo(c.n)+' levantou a taça.'}</p></div>`}
+ else h+=dono?bt('cojoga',`▶ Jogar: ${limpo(j.fases[r].nome)}`):`<p style="text-align:center">Aguardando o criador iniciar: <b>${limpo(j.fases[r].nome)}</b></p>`;
+ const v=plateia(sala);if(v.length)h+=`<p style="text-align:center"><small>👀 Assistindo: ${v.map(([,p])=>limpo(p.n)).join(', ')}</small></p>`;
+ if(sala.modo=='p')h+=`<h4>Classificação</h4><table><tr><th>#<th>Time<th>P<th>J<th>V<th>SG</tr>${tabela(j,r).map((l,k)=>`<tr><td>${k+1}<td>${limpo(j.times[l.i].t)}${j.times[l.i].id==meuId?' ⭐':''}<td><b>${l.p}</b><td>${l.J}<td>${l.v}<td>${l.gp-l.gc}</tr>`).join('')}</table>`;
+ if(!fim){const f=j.fases[r];h+=`<h4>Próximos jogos</h4>${f.jogos.map(g=>`<div class="jogo lin">${lado(j.times[g.a])}<b>x</b>${lado(j.times[g.b])}</div>`).join('')}${f.folga!==undefined?`<p><small>Folga: ${limpo(j.times[f.folga].t)}</small></p>`:''}`}
+ for(let i=r-1;i>=0;i--)h+=`<h4>${limpo(j.fases[i].nome)}</h4>${j.fases[i].jogos.map(g=>cartao(j,g,90)).join('')}`;
+ telaC(h);
+ if($('cojoga'))$('cojoga').onclick=async e=>{e.target.disabled=true;try{await api(cod+'/jogo/r','PUT',r+1);olha()}catch(x){e.target.disabled=false;erro()}}}
+
+/* guarda o troféu uma vez por sala e libera as conquistas */
+function conquista(c){const l=le('amacamp',[]);if(l.some(x=>x.c==cod))return;
+ l.push({c:cod,nome:nomeTaca(sala.trofeu),forma:sala.trofeu?.forma,metal:sala.trofeu?.metal,time:limpo(c.t),data:new Date().toLocaleDateString('pt-BR')});grava('amacamp',l);
+ window.ganhaConq?.('on1');if(l.length>=3)window.ganhaConq?.('on3')}
+window.trofeusOnline=()=>{const l=le('amacamp',[]);return l.length?`<h3>🌐 Troféus online</h3><div class="g23">${l.slice().reverse().map(x=>`<div class="c23" style="text-align:center">${trof(x,90)}<br><b>${limpo(x.nome)}</b><br><small>${limpo(x.time)} · ${limpo(x.data)}</small></div>`).join('')}</div>`:''};
+
+function abre(){fecha();box=document.createElement('div');box.className='co';document.body.append(box);inicio()}
+const poe=()=>{if($('conl'))return;const t=[...document.querySelectorAll('button')].find(b=>b.textContent=='🏆 Torneio customizado');if(!t)return;
+ const g=document.createElement('div');g.style.cssText='display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1;margin:6px 0';t.before(g);g.append(t);
+ const x=document.createElement('button');x.id='conl';x.className='p';x.textContent='🌐 Campeonato online';x.onclick=abre;g.append(x);
+ for(const b of [t,x])b.style.cssText='flex:1 1 140px;min-height:48px'};
+new MutationObserver(poe).observe(document.body,{childList:true,subtree:true});poe()})();
+</script>
 <script>
 /* ===== TUTORIAL ===== */
 {const P=[
@@ -2245,6 +2445,7 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'🌐 Campeonato online: sala com 4 a 8 jogando e até 4 assistindo, mata-mata ou pontos corridos e troféu personalizado',
 '⏱️ Simular pela agenda dura 20 segundos com a tabela ao vivo',
 '🛠️ Corrigido o erro que travava a carreira nos estaduais',
 '📜 Histórico: nova aba Estaduais',
@@ -2617,7 +2818,9 @@ const CQ=[
 ['int','🌐','Dono do mundo','Ganhar o Intercontinental como treinador',()=>K.tec&&titulosTec().includes('Intercontinental')],
 ['est','🏟️','Caldeirão','Levar o estádio ao nível 5',()=>K.tec&&K.club&&inf().est>=5],
 ['obra','🏗️','Clube modelo','Estádio, CT e base no nível 5',()=>K.tec&&K.club&&inf().est>=5&&inf().ct>=5&&inf().base>=5],
-['pen','🥅','Sangue frio','Vencer uma disputa de pênaltis',null]];
+['pen','🥅','Sangue frio','Vencer uma disputa de pênaltis',null],
+['on1','🌐','Campeão online','Ganhar um campeonato online',null],
+['on3','🏆','Rei da sala','Ganhar 3 campeonatos online',null]];
 let fila=[],mostrando=false;
 function toast(){if(mostrando||!fila.length)return;mostrando=true;const d=document.createElement('div');d.id='toast23';d.textContent=fila.shift();document.body.append(d);setTimeout(()=>{d.remove();mostrando=false;toast()},2600)}
 function ganha(id){const f=le('amaconq',{});if(f[id])return;const c=CQ.find(x=>x[0]==id);f[id]=1;poe('amaconq',f);fila.push(`${c[1]} Conquista: ${c[2]}`);toast()}
@@ -2661,7 +2864,7 @@ bens(){if(!K||K.tec)return'<p>Abre a carreira de jogador.</p>';const b=bens(),e=
  Object.entries(BENS).map(([k,[n,v,d]])=>`<div class="c23"><b>${n}</b><br><small>${d}</small><br>${b.tem[k]?'✅ Teu':bt('bem:'+k,'Comprar por '+grana(v),`style="width:100%" ${e.banco<v?'disabled':''}`)}</div>`).join('')},
 tacas(){return '<h2>🏆 Troféus do mundo</h2>'+galeria().replace('<details>','<details open>')},
 conq(){const f=le('amaconq',{}),n=CQ.filter(c=>f[c[0]]).length;
- return `<h2>🏅 Conquistas</h2><p>${n} de ${CQ.length}</p><progress max="${CQ.length}" value="${n}" style="width:100%"></progress><div class="g23">${CQ.map(c=>`<div class="c23" style="text-align:center;${f[c[0]]?'border-color:#ffd83d;border-width:2px':'opacity:.45'}"><div style="font-size:2rem">${f[c[0]]?c[1]:'🔒'}</div><b>${c[2]}</b><br><small>${c[3]}</small></div>`).join('')}</div>`},
+ return `<h2>🏅 Conquistas</h2><p>${n} de ${CQ.length}</p><progress max="${CQ.length}" value="${n}" style="width:100%"></progress><div class="g23">${CQ.map(c=>`<div class="c23" style="text-align:center;${f[c[0]]?'border-color:#ffd83d;border-width:2px':'opacity:.45'}"><div style="font-size:2rem">${f[c[0]]?c[1]:'🔒'}</div><b>${c[2]}</b><br><small>${c[3]}</small></div>`).join('')}</div>${window.trofeusOnline?.()||''}`},
 anais(){if(!K)return'';const r=Object.entries(K.rivais||{}).sort((a,b)=>(b[1].v+b[1].e+b[1].d)-(a[1].v+a[1].e+a[1].d)).slice(0,12);
  return `<h2>📜 Anais da carreira</h2>${K.maior?`<div class="c23">💥 <b>Maior goleada</b><br>${K.maior.t}</div>`:''}<h3>Retrospecto</h3>${r.length?r.map(([n,x])=>`<div class="c23"><b>${n}</b><br>${x.v}V ${x.e}E ${x.d}D · gols ${x.gp} x ${x.gc}</div>`).join(''):'<p>Joga algumas partidas primeiro.</p>'}<h3>Campeões por ano</h3>${(K.anais||[]).map((a,i)=>`<details class="c23" ${i?'':'open'}><summary><b>${a.ano}</b>${a.bola?' · Bola de Ouro: '+a.bola:''}</summary>${a.l.map(([c,t])=>`<p><small>${c}</small><br>${t}</p>`).join('')}</details>`).join('')||'<p>Aparece no fim da primeira temporada.</p>'}`},
 pen(){if(!pen){const meu=S.meu||'Kimimame';return `<h2>🥅 Disputa de pênaltis</h2><p>Teu time<br><select id="pt23">${Object.keys(S.T).sort().map(n=>`<option value="${n}" ${n==meu?'selected':''}>${n}${estrelaG(n)}</option>`).join('')}</select></p>${bt('pcomeca','Começar','class="p" style="width:100%"')}`}
@@ -2703,6 +2906,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-x23]');i
 /* ---------- botões nas telas ---------- */
 const ver0=ver;ver=function(){ver0();confere();const n=tela.querySelector('.nav');
  if(K&&n&&aba=='jogador')n.insertAdjacentHTML('afterend',`<div class="g23" style="margin:8px 0">${bt('abre:bens','💎 Patrimônio','class="p"')}${bt('abre:anais','📜 Anais')}</div>`)};
+window.ganhaConq=ganha;
 window.tatNome=()=>TAT[K.tat||'eq'][0];
 const verT0=verT;verT=function(){verT0();confere()};
 /* o botão do menu guardou a função antiga de abrir: liga de novo à nova */
