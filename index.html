@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO=102</script>
+<script>window.VERSAO_JOGO=104</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -80,7 +80,7 @@ html[data-theme="dark"] #perso,html[data-theme="dark"] #ajustes,html[data-theme=
 const A='Kimimame,Palmeiras,Guaporé,Maringá,Paysandu,CSA Taiti,Univ Cante,Coca-Cola,Dream FC,Luza,Al-Hilal,Lyon,Ferroviária,Paraná,Kimimame I,Parma,América Mineiro,Aliaga FK,(JV)Palmeiras,Juvenes',
 B='Super Strikas,Manu Ura,Rangers,Nottingham Forest,Petrocub,Lamborghini,Botafogo,ÍBV,Real Madrid,Middlesbrough,Guangxi Pingguo,Goiás,Politehnica,Mônaco,Serrinha,Ajax,Reggio,Real Betis,Icasa,Atl. Vale',
 C='Unidos da Vila,Unidos do Morro,Unidos da Baixada,Unidos do Campinho,Unidos da Ponte,Unidos do Mercado,Atlético da Vila,Atlético do Morro,Atlético da Baixada,Atlético do Campinho,Atlético da Ponte,Atlético do Mercado,Real da Vila,Real do Morro,Real da Baixada,Real do Campinho,Real da Ponte,Real do Mercado,Esporte da Vila,Esporte do Morro,Esporte da Baixada,Esporte do Campinho,Esporte da Ponte,Esporte do Mercado',
-D='Valun,Grêmio da Feira,Grêmio do Areião,Grêmio da Rua Sete,Juventude da Praça,Juventude da Feira,Juventude do Areião,Juventude da Rua Sete,Independente da Praça,Independente da Feira,Independente do Areião,Independente da Rua Sete,Operário da Praça,Operário da Feira,Operário do Areião,Operário da Rua Sete,Nacional da Praça,Nacional da Feira,Nacional do Areião,Nacional da Rua Sete',
+D='Valun,Grêmio da Feira,Grêmio do Areião,Grêmio da Rua Sete,Juventude da Praça,Juventude da Feira,Juventude do Areião,Juventude da Rua Sete,Independente da Praça,Independente da Feira,Independente do Areião,Independente da Rua Sete,Operário da Praça,Operário da Feira,Operário do Areião,Operário da Rua Sete,Nacional da Praça,Nacional da Feira,Nacional do Areião,Nacional da Rua Sete,Freude,Fraude',
 X='River Plate,Boca Juniors,Racing,Independiente,San Lorenzo,Estudiantes,Vélez,Talleres,Lanús,Rosario Central,Peñarol,Nacional-URU,Defensor,Liverpool-URU,Colo-Colo,U. de Chile,U. Católica,Palestino,Olimpia,Cerro Porteño,Libertad,Guaraní-PAR,LDU,Ind. del Valle,Barcelona-EQU,Emelec,Atl. Nacional,Millonarios,Junior,América de Cali,Santa Fe,Alianza Lima,Universitario,Sporting Cristal,Melgar,Bolívar,The Strongest,Always Ready,Caracas,Táchira,Carabobo,La Guaira,Huracán,Argentinos Jrs,Belgrano,Newell\'s,Cienciano,Once Caldas,Aucas,Nublense,Huachipato,Danubio'.split(','),
 MEX=['América-MEX','Tigres','Monterrey','Cruz Azul','Toluca','Chivas'],OUT=['Al Ahly','Al Hilal','Urawa Reds','Wydad','Auckland City','Mamelodi Sundowns'],EUR=['Real Madrid ESP','Manchester City','Bayern','PSG','Liverpool','Barcelona','Inter de Milão','Arsenal'];
 const GR={Palmeiras:84,Kimimame:83,Lyon:82,'CSA Taiti':81,Paysandu:80,'Dream FC':80,'Paraná':79,'ÍBV':78,'Manu Ura':77},BIG=Object.keys(GR),KEY='simfut5',BONUS=-1,LB=-1.5,R=Math.random,rnd=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[rnd(0,a.length-1)],mix=a=>{a=[...a];for(let i=a.length;i>1;){let j=Math.floor(R()*i--);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -115,8 +115,8 @@ function* duelo(c,a,b,unico){
  return w;
 }
 function* liga(c,times,voltas){
- const t=Object.fromEntries(times.map(n=>[n,{n,p:0,j:0,v:0,gp:0,gc:0}]));let l=mix(times);const rod=[],n=l.length;
- for(let r=0;r<n-1;r++){rod.push(Array.from({length:n/2},(_,i)=>r%2?[l[n-1-i],l[i]]:[l[i],l[n-1-i]]));l.splice(1,0,l.pop())}
+ const t=Object.fromEntries(times.map(n=>[n,{n,p:0,j:0,v:0,gp:0,gc:0}]));let l=mix(times);if(l.length%2)l.push(null);const rod=[],n=l.length;
+ for(let r=0;r<n-1;r++){rod.push(Array.from({length:n/2},(_,i)=>r%2?[l[n-1-i],l[i]]:[l[i],l[n-1-i]]).filter(([a,b])=>a&&b));l.splice(1,0,l.pop())}
  if(voltas)rod.push(...rod.map(r=>r.map(([a,b])=>[b,a])));
  const ord=()=>Object.values(t).sort((a,b)=>b.p-a.p||b.v-a.v||(b.gp-b.gc)-(a.gp-a.gc)||b.gp-a.gp);
  view[c]={ord,t};
@@ -855,7 +855,7 @@ function criaClubes(){
  for(const l of P){const times=l.t.map(t=>t.n);
   const id=novaComp({n:l.n,t:'liga',pais:l.pais,cont:l.c,cor:COR.liga,fase:'grupos',zon:zonas(l),div:l.div});
   const voltas=times.length<=8?4:2,n=(times.length%2?times.length:times.length-1)*voltas;
-  if(l.pais=='Brasil'&&l.div=='D'&&times.length==20){const s=mix(times),ds=datasLiga(18),c=K.w.c[id];c.ida=true;c.idaFinal=true;fasePontos(id,[0,1,2,3].map(g=>({n:'Grupo '+'ABCD'[g],t:s.slice(g*5,g*5+5)})),ds.slice(0,10),2);c.dt=ds.slice(10)}
+  if(l.pais=='Brasil'&&l.div=='D'&&times.length>=20){const s=mix(times),ds=datasLiga(18),c=K.w.c[id];c.ida=true;c.idaFinal=true;fasePontos(id,[0,1,2,3].map(g=>({n:'Grupo '+'ABCD'[g],t:s.filter((_,i)=>i%4==g)})),ds.slice(0,10),2);c.dt=ds.slice(10)}
   else if(l.pais=='Argentina'&&times.length==30)ligaArg(id,times)
   else fasePontos(id,[{n:'',t:times}],datasLiga(n),voltas)}
  const nomes=[...new Set(P.map(l=>l.pais))];
@@ -1051,7 +1051,7 @@ const brasil=()=>Object.fromEntries(Object.entries(S.T).map(([n,t])=>[n,{d:t.d,s
 function menos4(){if(!K||K.m4||!K.br)return;for(const n in K.br){K.br[n].s-=4;if(K.w?.s[n]!=null)K.w.s[n]-=4}K.m4=1;gr()}
 function migra(){const AS={River:'River Plate',Boca:'Boca Juniors',Avellaneda:'Racing','La Plata':'Estudiantes','Rosário':'Rosario Central','Junín':'Sarmiento','Medellín':'Independiente Medellín','Bogotá':'Millonarios',Cali:'Deportivo Cali',Barranquilla:'Junior',Pasto:'Deportivo Pasto',Tunja:'Boyacá Chicó',Santiago:'U. de Chile',Coquimbo:'Coquimbo Unido',Calera:'Unión La Calera',Talca:'Audax Italiano',Iquique:'Cobresal'};
  if(K?.club&&AS[K.club]&&K.w?.s){const v=K.club;K.club=AS[v];for(const o of [K.br,K.h])if(o?.[v]){o[K.club]??=o[v];delete o[v]}K.props=[];K.q={};delete K.w;novaTemp();gr()}
- if(K?.w?.s&&['Londres','Madri','Milão'].some(n=>n in K.w.s)){const M={"Londres":"Arsenal","Manchester":"Manchester City","Birmingham":"Aston Villa","Wolverhampton":"Ipswich","Madri":"Real Madrid ESP","Bilbao":"Athletic Bilbao","Sevilha":"Sevilla","Vigo":"Celta de Vigo","Valência":"Valencia","San Sebastián":"Real Sociedad","Pamplona":"Osasuna","Vallecas":"Rayo Vallecano","Santander":"Racing Santander","Milão":"Milan","Turim":"Juventus","Nápoles":"Napoli","Bérgamo":"Atalanta","Florença":"Fiorentina","Bolonha":"Bologna","Gênova":"Genoa","Údine":"Udinese","Veneza":"Venezia","Paris":"PSG","Estrasburgo":"Strasbourg","Burnley":"Ipswich","Sheffield":"Ipswich","Leicester":"Ipswich","Southampton":"Ipswich","Girona":"Málaga","Mallorca":"Málaga","Vitória-Gasteiz":"Málaga","Oviedo":"Málaga","Valladolid":"Málaga","Granada":"Málaga","Verona":"Venezia","Empoli":"Venezia","Pisa":"Venezia","Cremona":"Venezia","Nantes":"Le Havre","Metz":"Le Havre","Reims":"Le Havre"};K.club=M[K.club]??K.club;for(const v in M)if(K.h?.[v]){K.h[M[v]]??=K.h[v];delete K.h[v]}K.props=[];K.q={};delete K.w;novaTemp();gr()}if(K?.club&&['Wolfsburg','Heidenheim','St. Pauli','Hannover','Nuremberg','Kaiserslautern','Düsseldorf','Bochum','Darmstadt','Karlsruhe','Kiel','Braunschweig'].includes(K.club)){K.club=LG.find(l=>l.n=='Alemanha').t.at(-1).n;delete K.w;novaTemp();gr()}if(K?.w)for(const t of LG.find(l=>l.n=='Brasileirão').t)K.w.s[t.n]??=t.s;if(K?.w&&!K.v26){for(const o of [C26,F26])for(const n in o)if(K.w.s[n]!=null&&(o==C26||!(n in C26)&&!LG.some(l=>l.t.some(t=>t.n==n))))K.w.s[n]=o[n];K.v26=1;gr()}if(K?.w&&!K.v7){const G={...GR,'(JV)Palmeiras':70};for(const n in G){if(K.br?.[n])K.br[n].s=G[n];if(K.w.s[n]!=null)K.w.s[n]=G[n]}K.v7=1;gr()}if(!K||K.w)return;K.v7=1;K.br=brasil();K.m4=1;K.craques=[];K.props=[];K.q={};K.rep={};delete K.cup;delete K.copa;if(K.club&&!paises().some(l=>l.t.some(t=>t.n==K.club)))K.club=null;novaTemp();gr()}
+ if(K?.w?.s&&['Londres','Madri','Milão'].some(n=>n in K.w.s)){const M={"Londres":"Arsenal","Manchester":"Manchester City","Birmingham":"Aston Villa","Wolverhampton":"Ipswich","Madri":"Real Madrid ESP","Bilbao":"Athletic Bilbao","Sevilha":"Sevilla","Vigo":"Celta de Vigo","Valência":"Valencia","San Sebastián":"Real Sociedad","Pamplona":"Osasuna","Vallecas":"Rayo Vallecano","Santander":"Racing Santander","Milão":"Milan","Turim":"Juventus","Nápoles":"Napoli","Bérgamo":"Atalanta","Florença":"Fiorentina","Bolonha":"Bologna","Gênova":"Genoa","Údine":"Udinese","Veneza":"Venezia","Paris":"PSG","Estrasburgo":"Strasbourg","Burnley":"Ipswich","Sheffield":"Ipswich","Leicester":"Ipswich","Southampton":"Ipswich","Girona":"Málaga","Mallorca":"Málaga","Vitória-Gasteiz":"Málaga","Oviedo":"Málaga","Valladolid":"Málaga","Granada":"Málaga","Verona":"Venezia","Empoli":"Venezia","Pisa":"Venezia","Cremona":"Venezia","Nantes":"Le Havre","Metz":"Le Havre","Reims":"Le Havre"};K.club=M[K.club]??K.club;for(const v in M)if(K.h?.[v]){K.h[M[v]]??=K.h[v];delete K.h[v]}K.props=[];K.q={};delete K.w;novaTemp();gr()}if(K?.club&&['Wolfsburg','Heidenheim','St. Pauli','Hannover','Nuremberg','Kaiserslautern','Düsseldorf','Bochum','Darmstadt','Karlsruhe','Kiel','Braunschweig'].includes(K.club)){K.club=LG.find(l=>l.n=='Alemanha').t.at(-1).n;delete K.w;novaTemp();gr()}if(K?.w)for(const t of LG.find(l=>l.n=='Brasileirão').t)K.w.s[t.n]??=t.s;if(K?.w&&!K.v26){for(const o of [C26,F26])for(const n in o)if(K.w.s[n]!=null&&(o==C26||!(n in C26)&&!LG.some(l=>l.t.some(t=>t.n==n))))K.w.s[n]=o[n];K.v26=1;gr()}if(K?.w&&!K.v7){const G={...GR,'(JV)Palmeiras':70};for(const n in G){if(K.br?.[n])K.br[n].s=G[n];if(K.w.s[n]!=null)K.w.s[n]=G[n]}K.v7=1;gr()}if(K?.br&&!K.v104){K.br.Fraude??={d:'D',s:37};if(K.w)K.w.s.Fraude??=37;K.v104=1;gr()}if(!K||K.w)return;K.v7=1;K.br=brasil();K.m4=1;K.craques=[];K.props=[];K.q={};K.rep={};delete K.cup;delete K.copa;if(K.club&&!paises().some(l=>l.t.some(t=>t.n==K.club)))K.club=null;novaTemp();gr()}
 
 /* ===== MODO CRIADOR: códigos de pontos ===== */
 const RN=BigInt('0xe3109097f4e2c42cbd3dd56a3b0f167909f13416678ee4544976e0f2ce564687987a356063f30a8083f36344ecbd42e07c18655f60b0194b9dd7f27953ae20c7bebd49ca22181e42eb8e9b806a038e026f2e2746bbfa3d18a9d6b8faadfd738b'),ENC='b261e0328d9291a6d2cc39e89f4b3fc52fd90fef7608288bbeb57d27fff146b006e915b7a919983881fa12f4a0485bd53359986821394689c24eb46616d9350c75dd649670ee3ad2b4101b10ab46bc832932375ea8579223222aa979beee54c0',CHK='6e7c79b0d301f4d7dcb06cfbf0b4c2753139a99f7cdb4312e36af7e3ccc4023c';
@@ -2613,6 +2613,8 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'➕ Novo time na Série D: Fraude',
+'➕ Novo time na Série D: Freude',
 '✏️ O jogo agora se chama Amadorão',
 '🇧🇷 Logo novo do Brasileirão',
 '⚽ Artilharia e assistências: botão no alto da aba Tabelas',
@@ -2771,7 +2773,7 @@ function mata(times,comp,dois,fi){let v=sorte(times);
   if(comp)etapa(`${comp}: ${n==1?'Final':n==2?'Semifinal':n==4?'Quartas':n==8?'Oitavas':'Fase de '+v.length}`,l);v=passa}
  if(comp)etapa(`🏆 ${comp}`,[`<b>${nome(v[0])} é campeão!</b>`]);return v[0]}
 function liga(L,um,cl=1){
- if(L.pais=='Brasil'&&L.div=='D'&&L.t.length==20){const s=sorte(L.t),q=[];for(let g=0;g<4;g++)q.push(...liga({n:`${L.n} – Grupo ${'ABCD'[g]}`,t:s.slice(g*5,g*5+5)},false,4).slice(0,4));
+ if(L.pais=='Brasil'&&L.div=='D'&&L.t.length>=20){const s=sorte(L.t),q=[];for(let g=0;g<4;g++)q.push(...liga({n:`${L.n} – Grupo ${'ABCD'[g]}`,t:s.filter((_,i)=>i%4==g)},false,4).slice(0,4));
   const de=res.length,c=mata(q,L.n,true,true),sf=res.slice(de).find(e=>e.f.endsWith(': Semifinal'));if(sf)etapa('⬆️ Sobem para a Série C',sf.l.map(x=>x.replace(/ \d+ x \d+ /,' e ').replace(/ \(.*/,'')));return[c,...q.filter(x=>x.n!=c.n)]}
  if(L.pais=='Argentina'&&L.t.length==30)return torneioArg(L);const t=L.t.map(x=>({...x,p:0,v:0,sg:0}));
  for(const [i,A] of t.entries())for(const [j,B] of t.entries())if(um?i<j:i!=j){const x=gols(A.s-B.s+4),y=gols(B.s-A.s-4);A.sg+=x-y;B.sg+=y-x;if(x>y){A.p+=3;A.v++}else if(y>x){B.p+=3;B.v++}else{A.p++;B.p++}}
