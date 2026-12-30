@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO=149</script>
+<script>window.VERSAO_JOGO='1.5.5'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -1408,16 +1408,36 @@ function aperta(t){t=t.replace(/[\u0080-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toStr
  for(const c of t){const wc=w+c;if(w===''||d.has(wc))w=wc;else{o+=cod(w);if(n<55000)d.set(wc,n++);w=c}}return w?o+cod(w):o}
 function solta(z){if(!z)return'';const d=[];let n=128,w=z[0];const o=[w];
  for(let i=1;i<z.length;i++){const k=z.charCodeAt(i),e=k<128?z[i]:d[k]??w+w[0];o.push(e);if(n<55000)d[n++]=w+e[0];w=e}return o.join('')}
+/* cofre das carreiras salvas: usa o IndexedDB (muito mais espaço que o localStorage, que fica de reserva) */
+const COFRE=(()=>{const mem={},DE=/^(amaslots|amaslot[1-7]|tecslots|tecslot[1-7])$/;let db=null;
+ const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+ const no_banco=o=>new Promise((ok,erro)=>{const t=db.transaction('s','readwrite'),s=t.objectStore('s');for(const [k,v] of Object.entries(o))v==null?s.delete(k):s.put(v,k);t.oncomplete=()=>ok();t.onabort=t.onerror=()=>erro(t.error)});
+ const no_ls=o=>{const antes=Object.keys(o).map(k=>[k,ls(k)]),poe=(k,v)=>v==null?localStorage.removeItem(k):localStorage.setItem(k,v);
+  try{for(const [k,v] of Object.entries(o))poe(k,v)}catch(e){for(const [k,v] of antes)try{poe(k,v)}catch(x){}throw e}};
+ const get=k=>k in mem?mem[k]:ls(k);
+ /* muda na memória na hora e grava tudo junto; se falhar, desfaz */
+ function grava(o){const antes=Object.keys(o).map(k=>[k,k in mem,mem[k]]);Object.assign(mem,o);
+  return pronto.then(()=>{if(!db)return no_ls(o);return no_banco(o).then(()=>{for(const k in o)try{localStorage.removeItem(k)}catch(e){}})})
+  .catch(e=>{for(const [k,tinha,v] of antes)tinha?mem[k]=v:delete mem[k];throw e})}
+ const pronto=new Promise(ok=>{try{const r=indexedDB.open('amadorao',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=r.onblocked=()=>ok();
+  r.onsuccess=()=>{const b=r.result,c=b.transaction('s').objectStore('s').openCursor();c.onerror=()=>ok();c.onsuccess=()=>{const x=c.result;if(x){if(!(x.key in mem))mem[x.key]=x.value;x.continue()}else{db=b;ok()}}}}catch(e){ok()}});
+ /* leva para o cofre o que já estava salvo no localStorage, liberando espaço */
+ pronto.then(()=>{if(!db)return;const o={};try{for(const k of Object.keys(localStorage))if(DE.test(k))o[k]=get(k)}catch(e){}if(Object.keys(o).length)return grava(o)}).catch(()=>{});
+ const chaves=()=>{let l=[];try{l=Object.keys(localStorage)}catch(e){}return[...new Set([...l,...Object.keys(mem)])].filter(k=>DE.test(k)&&get(k)!=null)};
+ return{DE,get,grava,chaves,pronto}})();
+const falhaSave=e=>e?.name=='QuotaExceededError'?'Não foi possível salvar: a memória que o navegador dá ao jogo está cheia (não é a do celular).':'Não foi possível salvar: este visualizador bloqueia o salvamento ('+(e?.name||'erro')+'). Abra o jogo no app ou no navegador.';
+const redesenha=()=>{if(tt.style.display!='none'){const y=tt.scrollTop;verT();tt.scrollTop=y}else if(tela.style.display!='none'){const y=tela.scrollTop;ver();tela.scrollTop=y}};
 const SLOTS=7;let abreSlots=false,avisoSlot='';
-const resumos=()=>{try{return JSON.parse(localStorage.getItem('amaslots'))||{}}catch(e){return{}}};
-function salvaSlot(i){const r=resumos(),antes=K.slot;K.slot=i;
- try{localStorage.setItem('amaslot'+i,aperta(JSON.stringify(K)));r[i]={nome:K.nome,idade:K.idade,ovr:ovr(),club:K.club||'Sem clube',data:iso(K.day).split('-').reverse().join('/')};localStorage.setItem('amaslots',JSON.stringify(r));avisoSlot='✅ Carreira salva no slot '+i+'.'}
- catch(e){K.slot=antes;avisoSlot='Não foi possível salvar: falta espaço no aparelho.'}}
+const resumos=()=>{try{return JSON.parse(COFRE.get('amaslots'))||{}}catch(e){return{}}};
+function salvaSlot(i){const r=resumos(),antes=K.slot,c=K;K.slot=i;
+ r[i]={nome:K.nome,idade:K.idade,ovr:ovr(),club:K.club||'Sem clube',data:iso(K.day).split('-').reverse().join('/')};
+ avisoSlot='Salvando…';COFRE.grava({['amaslot'+i]:aperta(JSON.stringify(K)),amaslots:JSON.stringify(r)})
+ .then(()=>{avisoSlot='✅ Carreira salva no slot '+i+'.'},e=>{c.slot=antes;avisoSlot=falhaSave(e)}).then(redesenha)}
 /* salvar rápido: usa o slot da carreira ou o primeiro livre */
 function salvaRapido(){const r=resumos(),i=K.slot&&r[K.slot]?.nome==K.nome?K.slot:[...Array(SLOTS)].map((_,n)=>n+1).find(n=>!r[n]);
  if(!i){avisoSlot='Os 7 slots estão cheios. Escolha qual substituir.';abreSlots=true}else salvaSlot(i)}
-function carregaSlot(i){try{const c=JSON.parse(solta(localStorage.getItem('amaslot'+i)));if(!c.att)throw 0;K=c;vis=null;aba='jogador';ate='';avisoSlot='Carreira do slot '+i+' carregada.'}catch(e){avisoSlot='Não foi possível carregar esse slot.'}}
-function apagaSlot(i){const r=resumos();delete r[i];try{localStorage.removeItem('amaslot'+i);localStorage.setItem('amaslots',JSON.stringify(r))}catch(e){}avisoSlot='Slot '+i+' apagado.'}
+function carregaSlot(i){try{const c=JSON.parse(solta(COFRE.get('amaslot'+i)));if(!c.att)throw 0;K=c;vis=null;aba='jogador';ate='';avisoSlot='Carreira do slot '+i+' carregada.'}catch(e){avisoSlot='Não foi possível carregar esse slot.'}}
+function apagaSlot(i){const r=resumos();delete r[i];avisoSlot='Slot '+i+' apagado.';COFRE.grava({['amaslot'+i]:null,amaslots:JSON.stringify(r)}).catch(e=>{avisoSlot='Não foi possível apagar o slot.';redesenha()})}
 function telaSlots(){const r=resumos();return `${K?`<div class="r">${bt('salvar','💾 Salvar carreira','class="p"')}${bt('nova','Nova carreira')}</div>`:''}${avisoSlot?`<p><b>${avisoSlot}</b></p>`:''}<details ${abreSlots?'open':''}><summary>Carreiras salvas (${Object.keys(r).length}/${SLOTS})</summary>${[...Array(SLOTS)].map((_,n)=>{const i=n+1,c=r[i];return `<div class="k"><b>Slot ${i}</b>: ${c?`${c.nome}, ${c.idade} anos<br><small>${c.club} · overall ${c.ovr} · ${c.data}</small>`:'<small>vazio</small>'}<div class="r">${K?bt('gravar','Salvar aqui',`data-i="${i}"`):''}${c?bt('carregar','Carregar',`data-i="${i}"`)+bt('limpar','Apagar',`data-i="${i}"`):''}</div></div>`}).join('')}</details>`}
 /* ===== CARREIRA REALISTA: físico, lesão, cartões, contrato, metas ===== */
 const TREINO=[['Leve',6,.5,.7],['Normal',4,1,1],['Pesado',3,2,1.5]];
@@ -2272,7 +2292,7 @@ function inicioHtml(){const px=proximoMeu(),r=K.ret;let o=coletivaHtml()+eventoH
  o+=`<p><label>Como jogar<br><select id="tsim" style="width:100%">${op(['Simulação rápida','Simulação de botão'],simT)}</select></label></p><details><summary>⏩ Avançar vários dias</summary><p><input id="td" type="date" value="${ateT&&ateT>=iso(K.day)?ateT:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
  if(K.club)o+=`<h4>Teu clube</h4><div class="k">${nomeDiv(K.club)} · ${r.v} vitórias, ${r.e} empates, ${r.d} derrotas<br>Tua fama ${estrelas(K.fama)} ${alcance(K.fama)}<br>Fama do clube ${estrelas(famaTime(K.club))}<br>${overTxt((K.w.s[K.club]??K.br[K.club].s)-abalo(K.club),elencoT_())}</div><div class="atalhos">${atalho23('clube','🏟️ Gestão e tática<br><small>'+(window.tatNome?.()||'')+'</small>')}${atalho('jornal','📰','Jornal')}</div>`;
  return o+lendaHtml()}
-function maisHtml(){const r=K.ret;let o=`<div class="atalhos">${atalho('jornal','📰','Jornal')}${atalho('cal','📅','Agenda')}${atalho('sala','🏆','Troféus')}${atalho('rank','🏅','Ranking')}${atalho23('anais','📜 Anais')}</div>`;
+function maisHtml(){const r=K.ret;let o=telaSlotsT()+`<div class="atalhos">${atalho('jornal','📰','Jornal')}${atalho('cal','📅','Agenda')}${atalho('sala','🏆','Troféus')}${atalho('rank','🏅','Ranking')}${atalho23('anais','📜 Anais')}</div>`;
  if(K.club)o+=`<details><summary>📈 Histórico do clube</summary><h4>Reforços</h4>${K.elenco.map(p=>`<p>${p.n} <small>${p.pos} · ${p.ano} · ${mi(p.v)}</small></p>`).join('')||'<p><small>Nenhuma contratação ainda.</small></p>'}<h4>Temporadas</h4>${K.hist.map(h=>`<p>${h.ano}: ${h.pos}º na Série ${h.d}${h.t.length?' · 🏆 '+h.t.join(', '):''}</p>`).join('')||'<p><small>Primeira temporada.</small></p>'}</details><details><summary>💰 Prêmios em dinheiro</summary>${Object.entries({...PREMIO,'Cada Estadual':2,'Derby das Américas':5,'Copa Challenger':5}).map(([n,v])=>`<p>${n}: ${mi(v)}</p>`).join('')}</details>`;
  else o+=`<details><summary>🏆 Títulos</summary><p>${K.sel.t.join('<br>')||'Nenhum ainda.'}</p></details>`;
  return o+`<details><summary>🗒️ Acontecimentos (${r.v+r.e+r.d} jogos)</summary>${K.log.map(x=>`<p><small>${x}</small></p>`).join('')}</details>`+admTecHtml()+`<div class="r">${bt('fimc','Encerrar carreira')}</div>`}
@@ -2457,7 +2477,7 @@ function jornalT(){const time=K.club||K.nac,[p,...resto]=K.news??[],data=n=>curt
  if(resto.length)o+='<h4>Edições anteriores</h4>'+resto.slice(0,12).map(n=>`<article><b>${n.t}</b><br><small>${data(n)}</small> ${n.x}</article>`).join('');
  return o+'</div>'}
 function verT(){menos4();tt.className='tv';fama5();let o=bt('sair','‹ Menu');
- if(!K)o+=inicioT();
+ if(!K)o+=telaSlotsT()+inicioT();
  else{const fora=!!(K.vagas&&!K.club);
   if(fora&&['clube','elenco','merc'].includes(abaT))abaT='prop';
   if(!fora&&abaT=='prop')abaT='clube';
@@ -2481,11 +2501,26 @@ function proximaT(){let m=buscaMeu();const ano=K.ano;
  if(!simT&&!icObr(m)){const virou=passaDia();gr();verT();if(virou)gala();return}
  const c=K.w.c[m.c],[x,y]=placarJogo(m,c.sel);
  partida({a:m.a,b:m.b,x,y,dur:30,...ganchos(m),el:[0,1].map(i=>Array.from({length:11},(_,j)=>NOMES[(j+i*9)%20])),fim(){fecha(m,x,y);const virou=viraDia();gr();verT();if(virou)gala()}})}
-function abreTec(){KJ=K;try{K=JSON.parse(localStorage.getItem('tec1'))}catch(e){K=null}erroT='';vis=null;verT()}
+/* ===== 7 SLOTS DA CARREIRA DE TREINADOR ===== */
+let abreSlotsT=false,avisoSlotT='';
+const resumosT=()=>{try{return JSON.parse(COFRE.get('tecslots'))||{}}catch(e){return{}}};
+const idCarreira=()=>K.sid??=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function salvaSlotT(i){const r=resumosT(),antes=K.slot,c=K;idCarreira();K.slot=i;
+ r[i]={sid:K.sid,nome:K.tnome||'Treinador',club:[K.club||(K.vagas?'Sem clube':''),K.nac&&'Seleção: '+K.nac].filter(Boolean).join(' · '),titulos:titulosTec().length,data:iso(K.day).split('-').reverse().join('/')};
+ avisoSlotT='Salvando…';COFRE.grava({['tecslot'+i]:aperta(JSON.stringify(K)),tecslots:JSON.stringify(r)})
+ .then(()=>{avisoSlotT='✅ Carreira salva no slot '+i+'.'},e=>{c.slot=antes;avisoSlotT=falhaSave(e)}).then(redesenha)}
+/* salvar rápido: usa o slot desta carreira ou o primeiro livre */
+function salvaRapidoT(){const r=resumosT(),i=r[K.slot]&&r[K.slot].sid==K.sid?K.slot:[...Array(SLOTS)].map((_,n)=>n+1).find(n=>!r[n]);
+ if(!i){avisoSlotT='Os 7 slots estão cheios. Escolha qual substituir.';abreSlotsT=true}else salvaSlotT(i)}
+function carregaSlotT(i){try{const c=JSON.parse(solta(COFRE.get('tecslot'+i)));if(!c.tec)throw 0;K=c;vis=null;lugar=null;ateT='';abaT='clube';tt.scrollTop=0;avisoSlotT='';diz('📂 Carreira do slot '+i+' carregada.')}catch(e){avisoSlotT='Não foi possível carregar esse slot.'}}
+function apagaSlotT(i){const r=resumosT();delete r[i];avisoSlotT='Slot '+i+' apagado.';COFRE.grava({['tecslot'+i]:null,tecslots:JSON.stringify(r)}).catch(e=>{avisoSlotT='Não foi possível apagar o slot.';redesenha()})}
+function telaSlotsT(){const r=resumosT(),n_=Object.keys(r).length;if(!K&&!n_&&!avisoSlotT)return'';
+ return `${K?`<div class="r">${bt('tsalvar','💾 Salvar carreira','class="p"')}</div>`:''}${avisoSlotT?`<p role="status"><b>${avisoSlotT}</b></p>`:''}<details ${abreSlotsT?'open':''}><summary>Carreiras salvas (${n_}/${SLOTS})</summary>${[...Array(SLOTS)].map((_,n)=>{const i=n+1,c=r[i];return `<div class="k"><b>Slot ${i}</b>: ${c?`${limpo(c.nome)}<br><small>${c.club} · ${c.titulos} título(s) · ${c.data}</small>`:'<small>vazio</small>'}<div class="r">${K?bt('tgravar','Salvar aqui',`data-i="${i}"`):''}${c?bt('tcarregar','Carregar',`data-i="${i}"`)+bt('tlimpar','Apagar',`data-i="${i}"`):''}</div></div>`}).join('')}</details>`}
+function abreTec(){KJ=K;avisoSlotT='';abreSlotsT=false;try{K=JSON.parse(localStorage.getItem('tec1'))}catch(e){K=null}erroT='';vis=null;verT()}
 function fechaTec(){tt.style.display='none';K=KJ;vis=null;draw()}
 tt.onchange=e=>{const i=e.target.id;if(i=='tc_'){tt.dataset.c=e.target.value;const n=document.getElementById('tn').value;verT();document.getElementById('tn').value=n}if(i=='tsim')simT=+e.target.value;if(i=='td')ateT=e.target.value;if(i=='kv'){vis=+e.target.value;verT()}};
 tt.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.dataset.j,i=+b.dataset.i,$v=x=>document.getElementById(x);erroT='';
- if(K?.tec&&K.vagas&&!K.club&&!['sair','vaga','aba','fimc'].includes(j))return void verT();
+ if(K?.tec&&K.vagas&&!K.club&&!['sair','vaga','aba','fimc','tsalvar','tgravar','tcarregar','tlimpar'].includes(j))return void verT();
  if(j=='sair')return fechaTec();
  if($v('tsim'))simT=+$v('tsim').value;if($v('td'))ateT=$v('td').value;
  if(j=='m'){telaModo=b.dataset.v;if(telaModo=='rank')atualizaRank()}
@@ -2514,6 +2549,11 @@ tt.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.datas
  else if(j=='dia')return realista(i-1);
  else if(j=='ate'){const alvo=doAno(ateT);let virou=false;while(!virou&&!K.vagas&&K.day<=alvo&&!icHoje())virou=passaDia();if(icHoje())diz(IC_AVISO);gr();verT();if(virou)gala();return}
  else if(j=='of'){oferta_(i,Math.round(+$v('of_'+i).value*10)/10);gr();const y=tt.scrollTop;verT();tt.scrollTop=y;return}
+ else if(j=='tsalvar')salvaRapidoT();
+ else if(['tgravar','tcarregar','tlimpar'].includes(j)){abreSlotsT=true;
+  const r=resumosT(),outro=j=='tgravar'&&r[i]&&r[i].sid!=K.sid;
+  if((outro||j=='tlimpar'||j=='tcarregar'&&K)&&b.textContent!='Toque de novo'){b.textContent='Toque de novo';if(j=='tcarregar')b.insertAdjacentHTML('afterend','<small>O que não foi salvo será perdido.</small>');return}
+  if(j=='tgravar')salvaSlotT(i);else if(j=='tcarregar')carregaSlotT(i);else apagaSlotT(i)}
  else if(j=='fimc'){if(b.textContent!='Toque de novo')return void(b.textContent='Toque de novo');K=null;try{localStorage.removeItem('tec1')}catch(x){}}
  if(K)gr();verT()};
 $('kj').insertAdjacentHTML('afterend','<button class="p" id="ktec">Carreira de treinador</button>');
@@ -3017,6 +3057,8 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'🔧 Carreiras salvas agora usam um armazenamento com muito mais espaço',
+'💾 Carreira de treinador: agora dá para salvar até 7 carreiras (aba ☰ Mais)',
 '🌎 Conferência das Américas: campeões nacionais das Américas, em jogo único. Os dois campeões do Brasil se enfrentam e quem vencer vai direto à final (a partir da 2ª temporada)',
 '📋 Carreira de treinador: escolha do time por liga, igual ao campeonato online',
 '📉📈 Falências e estouros agora só a cada 10 anos, em uma liga sorteada, com times aleatórios',
@@ -3173,7 +3215,7 @@ const abre=()=>{if(!d.open)d.showModal()};
 document.getElementById('novid').onclick=abre;
 d.querySelector('[data-fechanov]').onclick=()=>d.close();
 d.onclose=()=>{try{localStorage.setItem('amanovo',VERSAO_JOGO)}catch(e){}};
-let visto=0;try{visto=+localStorage.getItem('amanovo')}catch(e){}
+let visto=0;try{visto=localStorage.getItem('amanovo')}catch(e){}
 if(visto!==VERSAO_JOGO)abre();})();
 </script>
 <script>
@@ -3521,13 +3563,15 @@ pen(){if(!pen){const meu=S.meu||'Kimimame';return `<h2>🥅 Disputa de pênaltis
  return `<h2>🥅 Pênaltis</h2><div class="c23" style="text-align:center"><b>${limpa(pen.meu)} ${soma_(pen.a)} x ${soma_(pen.b)} ${limpa(pen.adv)}</b><br>${bolinhas(pen.a)}<br>${bolinhas(pen.b)}</div><p role="status" style="text-align:center"><b>${pen.msg}</b></p>${pen.fim?bt(pen.treino?'aba:bens':'pnova',pen.treino?'Voltar':'Jogar de novo','class="p" style="width:100%"'):`<p style="text-align:center"><small>${pen.vez?'Tua vez de defender: para onde pulas?':'Tua vez de bater: onde chutas?'}</small></p>`}<div class="gol23"><div class="al">${[0,1,2,3,4,5].map(z=>bt('z:'+z,'＋',pen.fim||pen.trava?'disabled':`aria-label="${['Alto esquerda','Alto meio','Alto direita','Baixo esquerda','Baixo meio','Baixo direita'][z]}"`)).join('')}</div><i style="left:${pen.gk[0]}%;top:${pen.gk[1]}%;font-size:3rem">🧤</i><i style="left:${pen.bola[0]}%;top:${pen.bola[1]}%;font-size:1.8rem">⚽</i></div><div style="height:50px"></div>`},
 backup(){return `<h2>💾 Backup</h2><p>Guarda <b>todas</b> as carreiras, fotos, conquistas e ajustes. Usa antes de trocar de celular ou desinstalar o app.</p>${bt('gera','1. Gerar meu backup','class="p" style="width:100%"')}<textarea id="bk23" rows="6" placeholder="O backup aparece aqui. Para restaurar, cola um backup aqui."></textarea><div class="g23">${bt('copia','Copiar')}${bt('baixa','Baixar arquivo')}</div><p>Restaurar de um arquivo<br><input id="bf23" type="file" accept=".json,.txt,application/json"></p>${bt('volta','2. Restaurar o que está na caixa','style="width:100%"')}<p><small>Restaurar substitui o que está neste aparelho. Só cola backups teus.</small></p>`}};
 const stamp=()=>K.ano*400+K.day,valor=j=>Math.round(Math.max(.2,(j.q+7)*.35)*10)/10;
-const CHAVE=/^(amagato|simfut5|jog1|tec1|amaslots|amaslot[1-7]|amaconq|fotos|amapers|amasom|amaid|amacod|amatorneio2|amatema|amanovo|tut)$/;
-function geraBackup(){const d={};for(const k of Object.keys(localStorage))if(CHAVE.test(k))d[k]=localStorage.getItem(k);return JSON.stringify({amadorao:23,d})}
+const CHAVE=/^(amagato|simfut5|jog1|tec1|amaslots|amaslot[1-7]|tecslots|tecslot[1-7]|amaconq|fotos|amapers|amasom|amaid|amacod|amatorneio2|amatema|amanovo|tut)$/;
+function geraBackup(){const d={};for(const k of Object.keys(localStorage))if(CHAVE.test(k))d[k]=localStorage.getItem(k);for(const k of COFRE.chaves())d[k]=COFRE.get(k);return JSON.stringify({amadorao:23,d})}
 function restaura(txt){let o;try{o=JSON.parse(txt)}catch(e){return false}
  const l=Object.entries(o?.amadorao&&o.d||{}).filter(([k,v])=>CHAVE.test(k)&&typeof v=='string');if(!l.length)return false;
  const antes={};for(const k of Object.keys(localStorage))if(CHAVE.test(k))antes[k]=localStorage.getItem(k);
  const troca=m=>{for(const k of Object.keys(localStorage))if(CHAVE.test(k))localStorage.removeItem(k);for(const [k,v] of m)localStorage.setItem(k,v)};
- try{troca(l)}catch(e){troca(Object.entries(antes));return false}return true}
+ const novo={};for(const k of COFRE.chaves())novo[k]=null;for(const [k,v] of l)if(COFRE.DE.test(k))novo[k]=v;
+ try{troca(l.filter(([k])=>!COFRE.DE.test(k)))}catch(e){troca(Object.entries(antes));return false}
+ return COFRE.grava(novo).then(()=>true,e=>{troca(Object.entries(antes));return false})}
 
 function desenha(){if(!tela23)return;const y=tela23.scrollTop;tela23.innerHTML=bt('sair','‹ Voltar')+(aviso?`<p role="status"><b>${aviso}</b></p>`:'')+PAG[pag]();tela23.scrollTop=y}
 function abre(p){pag=p;aviso='';pen=null;if(!tela23){tela23=document.createElement('div');tela23.id='v23';document.body.append(tela23);
@@ -3549,7 +3593,7 @@ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-x23]');i
  else if(a=='copia'){const c=$i('bk23');c.select();const ok=()=>b.textContent='✅ Copiado';navigator.clipboard?.writeText(c.value).then(ok).catch(()=>{if(document.execCommand('copy'))ok()});return}
  else if(a=='baixa'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([$i('bk23').value||geraBackup()],{type:'application/json'}));l.download='amadorao-backup.json';l.click();return}
  else if(a=='volta'){const t=$i('bk23').value.trim();if(b.textContent!='Toque de novo para substituir tudo'){b.textContent='Toque de novo para substituir tudo';return}
-  if(restaura(t))return location.reload();b.textContent='Backup inválido';return}
+  Promise.resolve(restaura(t)).then(ok=>{if(ok)location.reload();else b.textContent='Backup inválido'});return}
  if(K&&tela23)confere();desenha()});
 
 /* ---------- botões nas telas ---------- */
@@ -3623,8 +3667,8 @@ for(const [c,nm] of [['U','da Europa'],['S','da América do Sul'],['F','da Áfri
  CQ.push(['dono:'+c,'👑','Dono '+nm,`Ganhar os ${req.length} troféus ${nm}, incluindo Intercontinental e Super Mundial`,()=>{const f=le('amaconq',{});return req.every(n=>f['tr:'+n])}]);PTS['dono:'+c]=10}
 }
 /* olha também as carreiras salvas, não só a que está aberta */
-function confereTudo(){const ant=K,ler=k=>{try{const t=localStorage.getItem(k);return t?JSON.parse(k.startsWith('amaslot')?solta(t):t):null}catch(e){return null}};
- try{for(const c of [ant,ler('jog1'),ler('tec1'),...[1,2,3,4,5,6,7].map(i=>ler('amaslot'+i))])if(c){K=c;confere()}}finally{K=ant}}
+function confereTudo(){const ant=K,ler=k=>{try{const t=COFRE.get(k)??localStorage.getItem(k);return t?JSON.parse(/slot\d/.test(k)?solta(t):t):null}catch(e){return null}};
+ try{for(const c of [ant,ler('jog1'),ler('tec1'),...[1,2,3,4,5,6,7].flatMap(i=>[ler('amaslot'+i),ler('tecslot'+i)])])if(c){K=c;confere()}}finally{K=ant}}
 
 /* ---------- troféu "Encheloti reference?": 5 continentais como treinador ---------- */
 const CONTINENTAIS=/^(Libertadores|Sul-Americana|Champions League|Champions Cup|Champions Cup da Concacaf|Liga Europa|Conference League|AFC Champions Elite|AFC Champions Two|AFC Challenge League)( \d{4})?$|^Champions (League (Africana|da Oceania))( \d{4})?$/;
