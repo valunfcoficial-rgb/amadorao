@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO='1.17.0'</script>
+<script>window.VERSAO_JOGO='1.18.0'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -1548,7 +1548,7 @@ function fichaTime(n){document.querySelector('#ficha')?.remove();feAntigo();cons
  <div style="display:flex;gap:8px;align-items:flex-start;max-width:360px;margin:16px auto 0">${seloF('#c62828','B','Rebaixamento',reb,'Nunca foi rebaixado.')}${seloF('#7f1d1d','📉','Faliu',fe.filter(x=>x.q=='f'),'Nunca faliu.')}${seloF('#15803d','📈','Estourou',fe.filter(x=>x.q=='e'),'Nunca estourou.')}</div>
  <button class="p" style="width:100%;min-height:52px;margin-top:16px;position:sticky;bottom:0">Fechar</button>`;
  d.querySelector('button').onclick=()=>d.remove();document.body.append(d)}
-document.addEventListener('click',e=>{const t=e.target.closest?.('[data-time]');if(t&&K){e.stopPropagation();fichaTime(t.dataset.time)}},true);
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-time]');if(t&&K&&!t.closest('[data-escolha]')){e.stopPropagation();fichaTime(t.dataset.time)}},true);
 function fimAno(){smGuarda();lendaAno();premios();if(!K.tec)fimContrato();
  /* guarda classificações para as vagas do ano seguinte */
  K.class={};K.copas={};K.sup={};K.finais={};
@@ -2212,7 +2212,7 @@ function grade(meus,M){const hoje=dt(K.day),mes=mesAg??hoje.getUTCMonth(),ini=Ma
  const sel=meus.filter(e=>diaAg!=null?e.d==diaAg:dt(e.d).getUTCMonth()==mes&&dt(e.d).getUTCFullYear()==K.ano);
  return o+`</div><p><small>Borda amarela: hoje. 🏠 em casa · ✈️ fora · ? a definir. Toque num dia.</small></p><h4>${diaAg!=null?'Dia '+curta(diaAg):'Jogos do mês'}</h4>${sel.map(e=>e.h).join('')||'<p>Sem jogos.</p>'}`}
 /* ===== simulação rápida até a decisão: para na última rodada e nas finais continentais e intercontinentais ===== */
-function decisivo(m){const c=K.w.c[m.c];if(jogosDe(m.c).some(o=>o.x==null&&o.d>m.d&&meuJogo(o)))return false;
+function decisivo(m,meu=meuJogo){const c=K.w.c[m.c];if(jogosDe(m.c).some(o=>o.x==null&&o.d>m.d&&meu(o)&&!(c.t=='liga'&&!m.ko&&o.ko)))return false;
  if(c.t=='liga')return !m.ko||m.f=='Final';
  return m.f=='Final'&&!c.pais&&!!(c.sel||c.cont||c.t=='inter'||c.n==SM)}
 function ateDecisao(){const parado=()=>K.fim||(K.tec&&K.vagas&&!K.club);let virou=false,alvo=null,n=0;
@@ -3403,6 +3403,8 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'🔧 Corrigido: não dava para escolher o clube com uma carreira aberta',
+'⏩ Carreira online: simula direto até a última rodada ou final, que passa ao vivo',
 '🚪 Salas online: quando o dono sai, a sala acaba para todos',
 '⏩ Carreira: simulação rápida até a decisão, parando na última rodada e nas finais continentais e intercontinentais para assistir',
 '🥅 Gol maior, com trave que rebate a bola e rede que balança',
@@ -4769,16 +4771,21 @@ function avanca(m,s){const antes=K,pl0=placar;try{K=m;usaDP(m.dp);ligaExt();
       if(tat=='of'){if(Math.random()<.25)g[i]++;if(Math.random()<.2)g[1-i]++}
       if(tat=='def'){if(g[i]&&Math.random()<.2)g[i]--;if(g[1-i]&&Math.random()<.27)g[1-i]--}[x,y]=g});return[x,y]};
   for(const t in dono)m.w.s[t]+=m.coach[dono[t]].bonus;
-  const ano=m.ano,humano=x=>!m.w.c[x.c].sel&&!estadual(m.w.c[x.c])&&(dono[x.a]||dono[x.b]);let virou=false,jogos=[],comps=m.w.c,todos=[],lista_m=m.w.m,dia=0,n=0;
-  while(!virou&&!jogos.length&&n++<400){const abertos=m.w.m.filter(x=>x.x==null&&x.d<=m.day&&!m.w.c[x.c].sel&&!estadual(m.w.c[x.c]));comps=m.w.c;lista_m=m.w.m;dia=m.day;virou=passaDia();todos=abertos.filter(x=>x.x!=null);jogos=todos.filter(humano)}
+  /* simula direto até a decisão de algum treinador; para também na abertura da janela do meio do ano */
+  const ano=m.ano,humano=x=>!m.w.c[x.c].sel&&!estadual(m.w.c[x.c])&&(dono[x.a]||dono[x.b]);let virou=false,jogos=[],comps=m.w.c,todos=[],lista_m=m.w.m,dia=0,n=0,parou=false;const feitos=[];
+  while(!virou&&!parou&&n++<400){const abertos=m.w.m.filter(x=>x.x==null&&x.d<=m.day&&!m.w.c[x.c].sel&&!estadual(m.w.c[x.c]));comps=m.w.c;lista_m=m.w.m;dia=m.day;virou=passaDia();todos=abertos.filter(x=>x.x!=null);
+   const meusDia=todos.filter(humano);for(const x of meusDia)feitos.push({x,comp:comps[x.c].n});
+   jogos=meusDia.filter(x=>virou?comps[x.c].t=='inter'&&x.f=='Final':decisivo(x,o=>[x.a,x.b].some(t=>dono[t]&&(o.a==t||o.b==t))));
+   parou=jogos.length>0||m.day==181}
   const quais=new Set(jogos.map(x=>x.c));
   m.ultima={rod:0,virou,data:new Date(Date.UTC(ano,0,1+dia)).toISOString().slice(0,10).split('-').reverse().join('/'),jogos:todos.filter(x=>quais.has(x.c)).map(x=>({i:lista_m.indexOf(x),c:x.c,comp:comps[x.c].n,tipo:rotulo(comps[x.c]),fase:x.f,a:x.a,b:x.b,x:x.x,y:x.y,pen:x.pen?1:0,w:x.w}))};
   if(!virou)for(const t in dono)m.w.s[t]-=m.coach[dono[t]].bonus;
   for(const id in m.coach)m.coach[id].ult=[];
-  for(const x of jogos)for(const [t,pro,contra,adv,casa] of [[x.a,x.x,x.y,x.b,1],[x.b,x.y,x.x,x.a,0]]){const id=dono[t];if(!id)continue;const c=m.coach[id],venceu=x.pen?x.w==t:pro>contra,empate=!x.pen&&pro==contra;
+  for(const {x,comp} of feitos)for(const [t,pro,contra,adv,casa] of [[x.a,x.x,x.y,x.b,1],[x.b,x.y,x.x,x.a,0]]){const id=dono[t];if(!id)continue;const c=m.coach[id],venceu=x.pen?x.w==t:pro>contra,empate=!x.pen&&pro==contra;
     c[venceu?'v':empate?'e':'d']++;c.caixa=Math.round((c.caixa+(venceu?.4:empate?.15:0)+(casa?.2:0))*10)/10;
-    c.ult.push({comp:comps[x.c].n,adv,pro,contra,pen:x.pen?venceu?'venceu nos pênaltis':'perdeu nos pênaltis':''})}
+    c.ult.push({comp,adv,pro,contra,pen:x.pen?venceu?'venceu nos pênaltis':'perdeu nos pênaltis':''})}
   for(const t in dono){const c=m.coach[dono[t]];for(const n in m.camps||{})if(!m.w.c.some(x=>x.n==n&&estadual(x))&&!/^Campeonato /.test(n)&&m.camps[n][ano]==t&&!c.titulos.includes(n+' '+ano)){c.titulos.push(n+' '+ano);c.caixa+=5}
+    c.ult=c.ult.slice(-5);
     if(virou){c.caixa=Math.round((c.caixa+caixaIni(t,divDe(m,t)))*10)/10;c.bonus=Math.floor(c.bonus/2)}}
   m.fimDe=virou?ano:0;m.gala=null;m.galas=[];m.fases=[];m.craq=null;m.log=[];m.news=[];return m}
  finally{placar=pl0;m.club=null;K=antes;usaDP(K?K.dp:dpSel)}}
@@ -4823,7 +4830,7 @@ function sai(e){if(cod&&sala&&sala.dono==meuId){ /* o dono saiu: a sala acaba pa
 function fecha(){clearTimeout(timer);clearInterval(anima);anima=null;visto=-1;box?.remove();box=cod=sala=mundo=null;rodM=-1;assin=''}
 
 function inicio(){clearTimeout(timer);cod=sala=mundo=null;rodM=-1;const salva=le('cc_sala',null);
- tela(`<h3>👔 Carreira de treinador online</h3><p>Até 4 treinadores no mesmo mundo, cada um no seu celular. O jogo avança quando todos tocam em <b>Pronto</b>.</p>
+ tela(`<h3>👔 Carreira de treinador online</h3><p>Até 4 treinadores no mesmo mundo, cada um no seu celular. Quando todos tocam em <b>Pronto</b>, o jogo simula direto até a última rodada ou uma final, que passa ao vivo. Ele também para em julho, na janela de reforços.</p>
  ${salva?bt('ccvolta','↩ Voltar para a sala '+limpo(salva)):''}
  <p><label>Teu nome<br><input id="ccn" maxlength="20" value="${limpo(le('co_nome',''))}" placeholder="Treinador ${meuId}"></label></p>
  <h4>Criar sala</h4>
@@ -4869,7 +4876,7 @@ function desenha(forca){if(!sala||$('ccvivo'))return;
   <div class="r">${[['jogos','📅 Calendário'],['tab','📊 Tabelas'],['merc','💰 Mercado'],['sala','👥 Sala'],['hist','📜 Histórico']].map(([v,t])=>`<button type="button" data-cc="${v}" aria-pressed="${aba==v}">${t}</button>`).join('')}</div>`;
   if(aba=='jogos'){const todos=meus_(),prox=todos.find(m=>m.x==null),M='Janeiro,Fevereiro,Março,Abril,Maio,Junho,Julho,Agosto,Setembro,Outubro,Novembro,Dezembro'.split(',');
    if(K.fimDe)h+=`<p><b>🏁 A temporada ${K.fimDe} acabou.</b> Veja os campeões em Histórico.</p>`;
-   if(c.ult.length)h+=`<h4>Última rodada</h4>${c.ult.map(u=>`<div class="jogo"><small>${u.comp}</small><br><b>${c.t} ${u.pro} x ${u.contra} ${u.adv}</b>${u.pen?`<br><small>${u.pen}</small>`:''}</div>`).join('')}`;
+   if(c.ult.length)h+=`<h4>Últimos jogos</h4>${c.ult.map(u=>`<div class="jogo"><small>${u.comp}</small><br><b>${c.t} ${u.pro} x ${u.contra} ${u.adv}</b>${u.pen?`<br><small>${u.pen}</small>`:''}</div>`).join('')}`;
    h+=`<p><label>Tática<br><select id="cctat">${[['','Equilibrada'],['of','Ofensiva (mais gols dos dois lados)'],['def','Defensiva (menos gols dos dois lados)']].map(([v,t])=>`<option value="${v}" ${(eu_.tat||'')==v?'selected':''}>${t}</option>`).join('')}</select></label></p>
    <h4>Próximo jogo</h4>${prox?`<p><b>${rotulo(K.w.c[prox.c])}</b></p>`+cartao(prox,true):'<p>Sem jogos marcados.</p>'}<h4>Calendário de ${K.ano}</h4>`;let mes=-1;
    for(const x of todos){const mm=dt(x.d).getUTCMonth();if(mm!=mes){mes=mm;h+=`<h3>${M[mm]} ${K.ano}</h3>`}h+=`<p><small><b>${rotulo(K.w.c[x.c])}</b></small></p>`+cartao(x,true)}}
