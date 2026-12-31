@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO='1.19.0'</script>
+<script>window.VERSAO_JOGO='1.20.0'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -2779,7 +2779,7 @@ function comAjuste(id,v,a){const bruto={p:+v.p||0,t:+v.t||0,l:mapaTit(v.l)},l={.
  return{id,n:limpo(v.n),c:limpo(v.c),p:Math.max(0,p),t:Math.max(0,t),l,bruto,dp:+a?.dp||0}}
 const podeEditar=()=>ADMINS.has(meuId)||!!chaveCriador;
 function linhaRank(x,i){const tit=Object.entries(x.l||{}).map(([n,q])=>`🏆 ${n}${q>1?' ×'+q:''}`);
- return `<div class="topo" style="margin:8px 0">${['🥇','🥈','🥉'][i]||i+1+'º'} <b>${limpo(x.n)}</b>${seloF(x.id)}${x.id==meuId?' (você)':''} · <b>${x.p} pts</b><br><small>${limpo(x.c)} · ${x.t} título(s)</small>
+ return `<div class="topo" style="margin:8px 0">${['🥇','🥈','🥉'][i]||i+1+'º'} <b>${limpo(x.n)}</b>${selo(x.id)}${x.id==meuId?' (você)':''} · <b>${x.p} pts</b><br><small>${limpo(x.c)} · ${x.t} título(s)</small>
  <details><summary>Ver títulos</summary><p>${tit.join('<br>')||(x.t?'Aparece quando esse jogador atualizar o jogo e abrir o ranking.':'Nenhum título ainda.')}</p></details>${x.bruto&&x.id!=meuId&&podeEditar()?`<details><summary>✏️ Editar (admin)</summary><p>Pontos<br><input type="number" min="0" max="99999" id="rp_${x.id}" value="${x.p}" data-antes="${x.p}"></p><p>Títulos, um por linha (ex.: Libertadores x2)<br><textarea id="rt_${x.id}" rows="5" style="width:100%;box-sizing:border-box">${Object.entries(x.l).map(([n,q])=>q>1?n+' x'+q:n).join('\n')}</textarea></p><button class="p" data-rk="${x.id}">Salvar</button></details>`:''}</div>`}
 async function salvaAjuste(id){const x=rankLista?.find(e=>e.id==id);if(!x||!podeEditar()||!/^[A-Z0-9]{6}$/.test(id))return;
  const novo={};for(const linha of document.getElementById('rt_'+id).value.split('\n')){const m=/^(.*?)(?:\s+[x×]\s*(\d+))?$/i.exec(linha.trim()),n=limpo(m?.[1]||'').trim();if(n)novo[n]=Math.min(999,(novo[n]||0)+(+m[2]||1))}
@@ -3403,6 +3403,7 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'🏅 Corrigido: o ranking de treinadores voltou a aparecer',
 '👥 Carreira online: todos na mesma liga, pular só em conjunto e times dos amigos em azul escuro',
 '🔧 Corrigido: não dava para escolher o clube com uma carreira aberta',
 '⏩ Carreira online: simula direto até a última rodada ou final, que passa ao vivo',
