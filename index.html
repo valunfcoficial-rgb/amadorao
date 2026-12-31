@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO='1.18.0'</script>
+<script>window.VERSAO_JOGO='1.19.0'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -3403,6 +3403,7 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'👥 Carreira online: todos na mesma liga, pular só em conjunto e times dos amigos em azul escuro',
 '🔧 Corrigido: não dava para escolher o clube com uma carreira aberta',
 '⏩ Carreira online: simula direto até a última rodada ou final, que passa ao vivo',
 '🚪 Salas online: quando o dono sai, a sala acaba para todos',
@@ -4697,6 +4698,10 @@ const api=async(p,m,d)=>{const r=await fetch(`${RANK_URL}/salas/${p}.json`,{meth
 const le=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}},grava=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const bt=(id,t,x='')=>`<button id="${id}" class="p g" ${x}>${t}</button>`;
 const gente=s=>Object.entries(s.p||{}).filter(([,p])=>p?.t).sort((a,b)=>a[1].ts-b[1].ts).slice(0,MAX);
+/* o teu time fica em amarelo; o dos outros treinadores (gente, não bot), em azul escuro */
+function cores(){if(!box||!sala?.p)return;const meu=sala.p[meuId]?.t,deles=new Set(gente(sala).filter(([id,p])=>id!=meuId&&!p.bot).map(([,p])=>p.t));
+ for(const e of box.querySelectorAll('td[data-time],.jogo.lin>span,.jg>b')){const n=e.dataset.time??e.textContent.trim();e.classList.toggle('me',n==meu);e.classList.toggle('rival',deles.has(n))}}
+document.head.insertAdjacentHTML('beforeend','<style>.rival,html:root td.rival{background:#14327a;color:#fff!important;border-radius:4px;padding-left:4px;padding-right:4px}.jogo.lin>span.me{border-radius:4px;padding-left:4px;padding-right:4px}</style>');
 const erro=t=>{const e=$('ccerr');if(e)e.textContent=t??'Sem conexão. Confira a internet e as regras do Firebase.'};
 
 /* roda fn com o mundo online no lugar da carreira local, e devolve tudo como estava */
@@ -4723,7 +4728,7 @@ function quadro(id,t){const c=K.w.c[id],g=c.g?.findIndex(g=>g.t.includes(t))??-1
 const SEG=15;
 function parcial(j,min){const r=semente(cod+mundo.ultima.rod+'-'+j.i),minutos=n=>Array.from({length:n},()=>1+(r()*90|0));
   return[minutos(j.x).filter(m=>m<=min).length,minutos(j.y).filter(m=>m<=min).length]}
-function rodada(){const u=mundo.ultima,t=mundo.coach[meuId].t,t0=Date.now();
+function rodada(){const u=mundo.ultima,t=mundo.coach[meuId].t;let t0=Date.now();
   const ids=[...new Set(u.jogos.map(j=>j.c))].sort((a,b)=>u.jogos.some(j=>j.c==b&&(j.a==t||j.b==t))-u.jogos.some(j=>j.c==a&&(j.a==t||j.b==t)));let vendo=ids[0];
   tela(`<p id="ccmin" style="text-align:center;font-size:1.4rem;font-weight:800;margin:4px"></p><div id="ccabas" class="r"></div><div id="ccvivo"></div>${bt('ccfim','⏩ Pular')}`);box.scrollTop=0;
   let antes='';
@@ -4735,12 +4740,16 @@ function rodada(){const u=mundo.ultima,t=mundo.coach[meuId].t,t0=Date.now();
        if(fim&&ch)h+=`<p><b>🏆 Campeão: ${ch}</b></p>`}
      else if(fim)h+='<p><b>🏁 Temporada encerrada. Os campeões estão em Histórico.</b></p>';
      return h});
-   $('ccmin').textContent=fim?'Fim de jogo':min+"'";if(h!=antes)$('ccvivo').innerHTML=antes=h;
-   if(fim){clearInterval(anima);$('ccfim').textContent='Continuar'}};
+   $('ccmin').textContent=fim?'Fim de jogo':min+"'";if(h!=antes){$('ccvivo').innerHTML=antes=h;cores()}
+   if(fim){clearInterval(anima);$('ccfim').textContent='Continuar';return}
+   const gj=gente(sala).filter(([,p])=>!p.bot),q=gj.filter(([,p])=>p.pulou===u.rod).length;
+   if(q&&q==gj.length){t0=0;return passo()}
+   $('ccfim').textContent=sala.p[meuId].pulou===u.rod?`⏳ Esperando os outros para pular (${q}/${gj.length})`:q?`⏩ Pular junto (${q}/${gj.length})`:'⏩ Pular (todos juntos)'};
   const abas_=()=>{$('ccabas').innerHTML=ids.length>1?ids.map(i=>`<button type="button" data-v="${i}" aria-pressed="${i==vendo}">${u.jogos.find(j=>j.c==i).comp}</button>`).join(''):'';
    $('ccabas').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vendo=+b.dataset.v;antes='';abas_();passo()})};
   abas_();anima=setInterval(passo,500);passo();
-  $('ccfim').onclick=()=>{clearInterval(anima);anima=null;$('ccvivo').remove();assin='';desenha()}}
+  $('ccfim').onclick=()=>{if($('ccfim').textContent!='Continuar'){sala.p[meuId].pulou=u.rod;api(cod+'/p/'+meuId+'/pulou','PUT',u.rod).catch(()=>erro());return passo()}
+   clearInterval(anima);anima=null;$('ccvivo').remove();assin='';desenha()}}
 
 /* clubes que podem ser escolhidos no datapack da sala */
 function listaClubes(dp){const antes=K;try{K={dp,br:brasilDP(dp)};return paises().map(l=>({n:l.n,t:l.t.map(t=>({n:t.n,s:t.s})).sort((a,b)=>a.n.localeCompare(b.n,'pt'))}))}finally{K=antes;usaDP(K?K.dp:dpSel)}}
@@ -4795,12 +4804,13 @@ async function baixa(){const d=await api(cod+'m');if(!d?.z)throw 0;return{rod:d.
 
 /* bots: clubes da mesma liga do criador (se faltar, de qualquer outra) */
 async function bots(){const c=cod;try{const s=await api(c),l=gente(s),ja=new Set(l.map(([,p])=>p.t)),ligas=listaClubes(s.dp||''),meu=s.p[s.dono]?.t,
-  perto=ligas.find(x=>x.t.some(t=>t.n==meu))?.t||[],livres=a=>a.map(t=>t.n).filter(n=>!ja.has(n)).sort(()=>Math.random()-.5),fila=[...livres(perto),...livres(ligas.flatMap(x=>x.t))];
-  for(let i=1,n=l.length;n<MAX&&i<=MAX;i++){if(s.p['bot'+i])continue;const t=fila.shift();ja.add(t);await api(c+'/p/bot'+i,'PUT',{n:'Computador '+i,t,bot:1,ts:{'.sv':'timestamp'}});n++}
+  perto=ligas.find(x=>x.t.some(t=>t.n==meu))?.t||[],livres=a=>a.map(t=>t.n).filter(n=>!ja.has(n)).sort(()=>Math.random()-.5),fila=livres(perto);
+  for(let i=1,n=l.length;n<MAX&&i<=MAX;i++){if(s.p['bot'+i])continue;const t=fila.shift();if(!t)break;ja.add(t);await api(c+'/p/bot'+i,'PUT',{n:'Computador '+i,t,bot:1,ts:{'.sv':'timestamp'}});n++}
   assin='';olha()}catch(e){erro()}}
 async function comecar(){if(calculando)return;calculando=true;const c=cod;
  try{const s=await api(c);if(cod!==c)return;const l=gente(s);
   if(new Set(l.map(([,p])=>p.t)).size!=l.length)return erro('Dois treinadores escolheram o mesmo clube.');
+  const liga=ligaDoDono(listaClubes(s.dp||''),s);if(liga&&l.some(([,p])=>!liga.t.some(t=>t.n==p.t)))return erro('Todos precisam ser da mesma liga: '+liga.n+'.');
   erro('Criando o mundo…');const m=criaMundo(s.dp,s.ano);
   for(const [id,p] of l){if(m.w.s[p.t]==null)return erro(`O clube ${limpo(p.t)} não existe nesse datapack.`);
     m.coach[id]={t:p.t,caixa:Math.round(caixaIni(p.t,divDe(m,p.t))*10)/10,bonus:0,v:0,e:0,d:0,titulos:[],feitas:{},elenco:[],ult:[]}}
@@ -4822,7 +4832,7 @@ async function olha(){const c=cod,b=box;if(!c||ocupado)return;ocupado=true;clear
   if(s.ini&&s.dono==meuId&&!calculando){const l=gente(s);if(l.every(([,p])=>p.bot||p.pronto===(s.rod||0)))joga()}}
  catch(e){if(cod===c)erro()}finally{ocupado=false;if(cod===c&&box===b){clearTimeout(timer);timer=setTimeout(olha,2500)}}}
 
-function tela(h){const y=box.scrollTop;if(!h.includes('id="ccvivo"'))clearInterval(anima),anima=null;box.innerHTML=`<div>${bt('ccsair','‹ Sair')}${h}<p id="ccerr" role="status"></p></div>`;box.scrollTop=y;$('ccsair').onclick=sai}
+function tela(h){const y=box.scrollTop;if(!h.includes('id="ccvivo"'))clearInterval(anima),anima=null;box.innerHTML=`<div>${bt('ccsair','‹ Sair')}${h}<p id="ccerr" role="status"></p></div>`;box.scrollTop=y;$('ccsair').onclick=sai;cores()}
 function sai(e){if(cod&&sala&&sala.dono==meuId){ /* o dono saiu: a sala acaba para todos */
   const b=e.target;if(b.textContent!='Toque de novo para encerrar a sala'){b.textContent='Toque de novo para encerrar a sala';return}
   api(cod+'/fim','PUT',true).catch(()=>{});grava('cc_sala',null)}
@@ -4846,8 +4856,9 @@ function inicio(){clearTimeout(timer);cod=sala=mundo=null;rodM=-1;const salva=le
    if(s.p?.[meuId])return abreSala(c);if(s.ini)return erro('Essa carreira já começou.');if(gente(s).length>=MAX)return erro('A sala está cheia.');
    escolhe(s,async t=>{const n=await api(c);if(n.ini||gente(n).length>=MAX)throw 0;if(gente(n).some(([,p])=>p.t==t))return erro('Esse clube já foi escolhido.');await api(c+'/p/'+meuId,'PUT',eu(t));abreSala(c)})}catch(e){erro()}}}
 const eu=t=>({n:limpo(le('co_nome','')).trim()||'Treinador '+meuId,t,ts:{'.sv':'timestamp'}});
-function escolhe(s,ok){const l=listaClubes(s.dp||''),ja=new Set(gente(s).map(([,p])=>p.t)),livres=l.map(x=>({n:x.n,t:x.t.filter(t=>!ja.has(t.n))}));
- tela(`<h3>Escolha teu clube</h3>${escolhaTime('cct',livres,livres.find(x=>x.t.length).t[0].n)}${bt('ccok','Confirmar')}`);box.scrollTop=0;
+const ligaDoDono=(l,s)=>l.find(x=>x.t.some(t=>t.n==s.p?.[s.dono]?.t));
+function escolhe(s,ok){const todas=listaClubes(s.dp||''),dele=ligaDoDono(todas,s),l=dele?[dele]:todas,ja=new Set(gente(s).map(([,p])=>p.t)),livres=l.map(x=>({n:x.n,t:x.t.filter(t=>!ja.has(t.n))}));
+ tela(`<h3>Escolha teu clube</h3><p><small>${dele?'Todos jogam na mesma liga: '+dele.n+'.':'Os outros treinadores vão jogar na mesma liga que você.'}</small></p>${escolhaTime('cct',livres,livres.find(x=>x.t.length).t[0].n)}${bt('ccok','Confirmar')}`);box.scrollTop=0;
  $('ccok').onclick=async e=>{const b=e.target;b.disabled=true;try{await ok($('cct').value)}catch(x){erro()}b.disabled=false}}
 function abreSala(c){clearTimeout(timer);cod=c;sala=mundo=null;rodM=-1;assin='';visto=-1;clearInterval(anima);anima=null;aba='jogos';compV=null;ocupado=false;grava('cc_sala',c);tela('<h3>Carregando a sala…</h3>');olha()}
 
@@ -4889,13 +4900,12 @@ function desenha(forca){if(!sala||$('ccvivo'))return;
   else if(aba=='sala'){h+=`<p>Código: <b>${limpo(cod)}</b></p>`+l.map(([id,p])=>{const q=mundo.coach[id];return `<div class="jogo"><b>${limpo(p.n)}</b>${id==meuId?' (você)':''} · ${q.t}<br><small>${q.v} vitórias · ${q.e} empates · ${q.d} derrotas · ${q.titulos.length} título(s)</small>${q.titulos.length?`<br><small>🏆 ${q.titulos.slice().reverse().join(' · ')}</small>`:''}</div>`}).join('')}
   else h+=histHtml(Object.fromEntries(Object.entries(K.camps||{}).filter(([n])=>!/^Campeonato /.test(n)&&!K.w.c.some(x=>x.n==n&&estadual(x)))));
   return h});
- tela(corpo+`<div style="position:sticky;bottom:0;background:var(--bg);padding:6px 0">${aviso_?`<p style="text-align:center">${aviso_}</p>`:`${bt('ccpronto',pronto?'✅ Pronto (toque para cancelar)':'▶ Pronto')}<p style="text-align:center"><small>${falta.length?'Faltam: '+falta.map(([,p])=>limpo(p.n)).join(', '):'Todos prontos.'}</small></p>${dono&&falta.length?bt('ccforca','⏩ Jogar sem esperar'):''}`}</div>`);
+ tela(corpo+`<div style="position:sticky;bottom:0;background:var(--bg);padding:6px 0">${aviso_?`<p style="text-align:center">${aviso_}</p>`:`${bt('ccpronto',pronto?'✅ Pronto (toque para cancelar)':'▶ Pronto')}<p style="text-align:center"><small>${falta.length?'Faltam: '+falta.map(([,p])=>limpo(p.n)).join(', '):'Todos prontos.'}</small></p>`}</div>`);
  box.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{aba=b.dataset.cc;desenha()});
  box.querySelectorAll('[data-compra]').forEach(b=>b.onclick=()=>{b.disabled=true;manda('compras/'+b.dataset.compra,true)});
  if($('cctat'))$('cctat').onchange=e=>manda('tat',e.target.value);
  box.querySelectorAll('[data-comp]').forEach(b=>b.onclick=()=>{compV=+b.dataset.comp;desenha()});
- if($('ccpronto'))$('ccpronto').onclick=e=>{e.target.disabled=true;manda('pronto',pronto?-1:rod)};
- if($('ccforca'))$('ccforca').onclick=()=>joga()}
+ if($('ccpronto'))$('ccpronto').onclick=e=>{e.target.disabled=true;manda('pronto',pronto?-1:rod)};}
 
 const poe=()=>{const a=$('conl');if(!a||$('ccbt'))return;const x=document.createElement('button');x.id='ccbt';x.className='p';x.textContent='👔 Carreira de treinador online';x.style.cssText='flex:1 1 100%;min-height:48px';
  x.onclick=()=>{fecha();box=document.createElement('div');box.className='co';document.body.append(box);inicio()};a.parentNode.append(x)};
