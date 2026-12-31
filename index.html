@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO='1.15.0'</script>
+<script>window.VERSAO_JOGO='1.16.0'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -2211,8 +2211,16 @@ function grade(meus,M){const hoje=dt(K.day),mes=mesAg??hoje.getUTCMonth(),ini=Ma
   o+=`<button type="button" data-ag="dia" data-i="${d}" aria-pressed="${diaAg==d}" style="min-width:0;min-height:46px;padding:2px 0;font-size:12px;line-height:1.3;border:${d==K.day?'3px solid #ffd83d':'1px solid var(--l)'};background:${e?e.cor:'var(--s)'};color:${e?'#fff':'var(--t)'};${e?'text-shadow:0 1px 2px #000;':''}${d<K.day&&!e?'opacity:.45;':''}${diaAg==d?'outline:3px solid var(--g);':''}"><b>${k+1}</b><br>${e?e.t+(l.length>1?'+':''):'&nbsp;'}</button>`}
  const sel=meus.filter(e=>diaAg!=null?e.d==diaAg:dt(e.d).getUTCMonth()==mes&&dt(e.d).getUTCFullYear()==K.ano);
  return o+`</div><p><small>Borda amarela: hoje. 🏠 em casa · ✈️ fora · ? a definir. Toque num dia.</small></p><h4>${diaAg!=null?'Dia '+curta(diaAg):'Jogos do mês'}</h4>${sel.map(e=>e.h).join('')||'<p>Sem jogos.</p>'}`}
+/* ===== simulação rápida até a decisão: para na última rodada e nas finais continentais e intercontinentais ===== */
+function decisivo(m){const c=K.w.c[m.c];if(jogosDe(m.c).some(o=>o.x==null&&o.d>m.d&&meuJogo(o)))return false;
+ if(c.t=='liga')return !m.ko||m.f=='Final';
+ return m.f=='Final'&&!c.pais&&!!(c.sel||c.cont||c.t=='inter'||c.n==SM)}
+function ateDecisao(){const parado=()=>K.fim||(K.tec&&K.vagas&&!K.club);let virou=false,alvo=null,n=0;
+ while(!virou&&!parado()&&n++<800){alvo=K.w.m.filter(m=>m.x==null&&m.d<=K.day&&meuJogo(m)&&decisivo(m)).sort((a,b)=>a.d-b.d)[0];if(alvo)break;virou=passaDia()}
+ gr();K.tec?verT():ver();if(alvo)return assiste(alvo);if(virou)gala()}
+const botaoDecisao=()=>`<button data-j="decisao" class="p" style="width:100%;min-height:46px;margin:6px 0">⏩ Simulação rápida até a decisão</button><p><small>Para na última rodada da liga e nas finais continentais e intercontinentais, para assistir na simulação realista.</small></p>`;
 /* ===== simulação realista: cada jogo teu passa na tela, com a tabela embaixo ===== */
-function assiste(){const d=document.createElement('div');d.id='assiste';d.style.cssText=tela.style.cssText+';display:block;z-index:18';document.body.append(d);
+function assiste(unico){const d=document.createElement('div');d.id='assiste';d.style.cssText=tela.style.cssText+';display:block;z-index:18';document.body.append(d);
  d.innerHTML='<div></div><div class="r" style="position:sticky;bottom:12px"><button type="button" class="p" data-s="vel">⏩ 1x</button><button type="button" class="p" data-s="parar">⏹ Parar</button></div>';
  const corpo=d.firstChild,q=s=>d.querySelector(`[data-s=${s}]`);let vel=1,iv=null,virou=false,feitos=[];
  const encerra=()=>{clearInterval(iv);gr();d.remove();K.tec?verT():ver();if(virou)gala()};
@@ -2220,11 +2228,11 @@ function assiste(){const d=document.createElement('div');d.id='assiste';d.style.
  const tabela_=m=>{const c=K.w.c[m.c],meu=c.sel?K.nac:K.club,g=c.g.findIndex(x=>x.t.includes(meu));return g<0||m.ko?'':`<h3>${c.n}</h3>${tabHtml(m.c,g)}`};
  const acabou=txt=>{clearInterval(iv);gr();corpo.insertAdjacentHTML('afterbegin',`<p><b>${txt}</b></p>`);q('vel').hidden=true;q('parar').textContent='Fechar'};
  let ultima='';
- function jogo(){let m;while(!icHoje()&&!(m=proximoMeu())){if(K.fim||(K.tec&&K.vagas)||virou)break;virou=passaDia()}
-  if(icHoje())return acabou(IC_AVISO);
+ function jogo(){let m=unico;while(!m&&!icHoje()&&!(m=proximoMeu())){if(K.fim||(K.tec&&K.vagas)||virou)break;virou=passaDia()}
+  if(!unico&&icHoje())return acabou(IC_AVISO);
   if(!m||virou||K.fim||(K.tec&&K.vagas))return acabou('Não há mais jogos para assistir agora.');
   const c=K.w.c[m.c],meu=c.sel?K.nac:K.club,antes=tabela_(m)||ultima,gAntes=K.tec?0:K.st.g,data=curta(m.d),nome=c.n,fase=m.f,cor_=c.cor;
-  while(!virou&&m.x==null&&K.day<=m.d&&!icHoje())virou=passaDia();
+  while(!virou&&m.x==null&&K.day<=m.d&&(unico||!icHoje()))virou=passaDia();
   if(m.x==null&&icHoje())return acabou(IC_AVISO);
   if(m.x==null)return acabou('Não há mais jogos para assistir agora.');
   const depois=virou?antes:tabela_(m)||ultima;gr();
@@ -2238,6 +2246,7 @@ function assiste(){const d=document.createElement('div');d.id='assiste';d.style.
   d.scrollTop=0;pinta();let espera=0;
   iv=setInterval(()=>{const ult=m.et?120:90;if(min<ult){min=Math.min(ult,min+vel);pinta();return}
    if((espera+=vel)<30)return;clearInterval(iv);ultima=depois;feitos.unshift(`<p><small>${data} · ${m.a} ${m.x} x ${m.y} ${m.b}</small></p>`);feitos.length=Math.min(feitos.length,6);
+   if(unico)return acabou('Fim do jogo decisivo.');
    if(virou||K.fim||(K.tec&&K.vagas))return acabou(virou?'A temporada acabou.':'Fim da sequência.');jogo()},100)}
  jogo()}
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ag]');if(!b||!K)return;const a=b.dataset.ag,i=+b.dataset.i,cx=K.tec?tt:tela,y=cx.scrollTop;
@@ -2365,7 +2374,7 @@ function ver(){migra();menos4();if(K){K.av??=avPadrao();if(!ex().meta)novaMeta()
  else{const soma=K.att.reduce((a,b)=>a+b),falta=(ovr()+penaJ())*10+5-soma,ab=janela(K.day),px=proximoMeu();
   o+=`<div class="topo"><div class="ovr">OVERALL<b>${ovr()}</b><small style="color:inherit">${falta} p/ subir</small></div><h3>${K.nome}, ${K.idade} anos</h3><small>${POS[K.pos]} · ${K.nac}<br>${K.club||'Sem clube'} · confiança ${Math.round(K.conf)}<br>${iso(K.day).split('-').reverse().join('/')} · ${K.st.j} jogos, ${K.st.g} gols, ${K.st.a} assist.</small><div style="clear:both"></div></div>`;
   o+=`<nav class="nav">${[['jogador','🏠','Início'],['hab','💪','Treino'],['cal','📅','Agenda'],['tab','📊','Tabelas'],['transf','✍️','Propostas'],['cel','📱','Celular'],['bal','🪩','Balada'],['prat','🏆','Prateleira'],['nums','🔢','Meus números'],['jornal','📰','Jornal'],['hist','📜','Histórico'],['mais','☰','Mais']].map(([v,i,t])=>bt('aba',`<span>${i}${v=='transf'&&K.props.length?'❗':v=='hab'&&K.pts||v=='cel'&&tel().of?'❗':''}</span>${t}`,`data-v="${v}" aria-pressed="${aba==v}"`)).join('')}</nav>`;
-  if(aba=='jogador'){o+=lendaHtml()+eventoHtml();o+=K.fim?'<p>Carreira encerrada.</p>':(px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>')+`<p><label>Como jogar<br><select id="km">${op(['Simulação normal','Simulação de botão','Jogar a partida','Simulação 3D'],modo)}</select></label></p><p><label>Plano para os jogos<br><select id="kplano">${op(['Equilibrado','Buscar o gol (mais gols; nota cai se passar em branco)','Servir o time (mais assistências)','Poupar energia (nota menor)'],ex().plano|0)}</select></label></p><p><label>Duração da partida<br><select id="kdur">${[1,3,5].map(v=>`<option value="${v}" ${v==(ex().dur||3)?'selected':''}>${v} min</option>`).join('')}</select></label></p><div class="r"><button data-j="pula" data-i="7">⏩ 1 semana</button><button data-j="pula" data-i="30">1 mês</button><button data-j="pula" data-i="999">Fim da temporada</button></div><details><summary>⏩ Simular vários dias</summary><p><input id="kd" type="date" value="${ate&&ate>=iso(K.day)?ate:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
+  if(aba=='jogador'){o+=lendaHtml()+eventoHtml();o+=K.fim?'<p>Carreira encerrada.</p>':(px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>')+botaoDecisao()+`<p><label>Como jogar<br><select id="km">${op(['Simulação normal','Simulação de botão','Jogar a partida','Simulação 3D'],modo)}</select></label></p><p><label>Plano para os jogos<br><select id="kplano">${op(['Equilibrado','Buscar o gol (mais gols; nota cai se passar em branco)','Servir o time (mais assistências)','Poupar energia (nota menor)'],ex().plano|0)}</select></label></p><p><label>Duração da partida<br><select id="kdur">${[1,3,5].map(v=>`<option value="${v}" ${v==(ex().dur||3)?'selected':''}>${v} min</option>`).join('')}</select></label></p><div class="r"><button data-j="pula" data-i="7">⏩ 1 semana</button><button data-j="pula" data-i="30">1 mês</button><button data-j="pula" data-i="999">Fim da temporada</button></div><details><summary>⏩ Simular vários dias</summary><p><input id="kd" type="date" value="${ate&&ate>=iso(K.day)?ate:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
    o+=telaFisico()+telaExtra()+`<details><summary>📰 Acontecimentos</summary>${K.log.map(x=>`<p><small>${x}</small></p>`).join('')}</details>`}
   if(aba=='cel'&&!K.fim)o+=telaTel();
   if(aba=='bal'&&!K.fim)o+=baladaHtml();
@@ -2477,6 +2486,7 @@ tela.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.dat
   K={dp:dpSel,nome,idade,nac:c.n,sc:c.c,pos:+$v('kp').value,att:Array(10).fill(50),pts:20,xp:0,conf:50,ano:anoIni('kano'),club:null,h:{},sel:{j:0,g:0,a:0,t:[]},ind:[],props:[],log:[],br:brasilDP(dpSel),m4:1,craques:[],av:avLe()};
   const l=li?paises().find(l=>l.pais==LG[li-1].n):paises().find(l=>l.div=='C');K.club=[...l.t].sort((a,b)=>a.s-b.s)[rnd(0,2)].n;novaTemp();reg();novaMeta();aba='jogador';vis=null}
  else if(j=='aba'){aba=b.dataset.v;tela.scrollTop=0}
+ else if(j=='decisao')return ateDecisao();
  else if(j=='um'){if(modo)return botao();const m=buscaMeu();if(icObr(m))return botao();let virou=!m;while(!virou&&K.day<=m.d&&!icHoje())virou=passaDia();if(icHoje())diz(IC_AVISO);gr();ver();if(virou)gala();return}
  else if(j=='dia')return realista(i-1);
  else if(j=='pula'){const alvo=K.day+i,ano=K.ano;let virou=false,n=0;while(!K.fim&&!virou&&K.ano==ano&&K.day<alvo&&!icHoje()&&n++<800)virou=passaDia();if(icHoje())diz(IC_AVISO);gr();ver();if(virou)gala();return}
@@ -2616,7 +2626,7 @@ function risco(){if(!K.club)return'';const p=pres();
 const atalho=(v,i,t)=>bt('aba',`${i} ${t}`,`data-v="${v}"`),atalho23=(v,t)=>`<button data-x23="abre:${v}">${t}</button>`;
 function inicioHtml(){const px=proximoMeu(),r=K.ret;let o=coletivaHtml()+eventoHtml()+convitesHtml();
  o+=px?'<h4>Próximo jogo</h4>'+cartao(px,true):'<p><small>Sem mais jogos teus nesta temporada.</small></p>';
- o+=`<p><label>Como jogar<br><select id="tsim" style="width:100%">${op(['Simulação rápida','Simulação de botão'],simT)}</select></label></p><details><summary>⏩ Avançar vários dias</summary><p><input id="td" type="date" value="${ateT&&ateT>=iso(K.day)?ateT:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
+ o+=botaoDecisao()+`<p><label>Como jogar<br><select id="tsim" style="width:100%">${op(['Simulação rápida','Simulação de botão'],simT)}</select></label></p><details><summary>⏩ Avançar vários dias</summary><p><input id="td" type="date" value="${ateT&&ateT>=iso(K.day)?ateT:K.ano+'-12-31'}" min="${iso(K.day)}" max="${K.ano}-12-31"></p><div class="r">${bt('ate','Simular até a data')}${bt('real','Realista até a data')}</div></details>`;
  if(K.club)o+=`<h4>Teu clube</h4><div class="k">${nomeDiv(K.club)} · ${r.v} vitórias, ${r.e} empates, ${r.d} derrotas<br>Tua fama ${estrelas(K.fama)} ${alcance(K.fama)}<br>Fama do clube ${estrelas(famaTime(K.club))}<br>${overTxt((K.w.s[K.club]??K.br[K.club].s)-abalo(K.club),elencoT_())}</div><div class="atalhos">${atalho23('clube','🏟️ Gestão e tática<br><small>'+(window.tatNome?.()||'')+'</small>')}${atalho('jornal','📰','Jornal')}</div>`;
  return o+lendaHtml()}
 function maisHtml(){const r=K.ret;let o=telaSlotsT()+`<div class="atalhos">${atalho('jornal','📰','Jornal')}${atalho('cal','📅','Agenda')}${atalho('sala','🏆','Troféus')}${atalho('rank','🏅','Ranking')}${atalho23('anais','📜 Anais')}</div>`;
@@ -2872,6 +2882,7 @@ tt.onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;const j=b.datas
   else if(j=='rod')K.rod=!K.rod;else escalar();
   gr();verT();tt.scrollTop=y;return}
  else if(j=='um')return proximaT();
+ else if(j=='decisao')return ateDecisao();
  else if(j=='real')return realista();
  else if(j=='dia')return realista(i-1);
  else if(j=='ate'){const alvo=doAno(ateT);let virou=false;while(!virou&&!K.vagas&&K.day<=alvo&&!icHoje())virou=passaDia();if(icHoje())diz(IC_AVISO);gr();verT();if(virou)gala();return}
@@ -3389,6 +3400,7 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'⏩ Carreira: simulação rápida até a decisão, parando na última rodada e nas finais continentais e intercontinentais para assistir',
 '🥅 Gol maior, com trave que rebate a bola e rede que balança',
 '🎥 Câmera 3D melhorada: 3 ângulos, jogadores animados, bola com rastro e comemoração de gol',
 '🎥 Jogar a partida em 3D (botão Câmera volta para a visão de cima)',
