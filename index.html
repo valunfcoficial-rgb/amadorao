@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO='1.16.0'</script>
+<script>window.VERSAO_JOGO='1.17.0'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -3096,7 +3096,7 @@ async function conecta(){const tela0=box,t=$('ot').value;$('ocon').disabled=true
 
 /* consulta a sala de segundo em segundo */
 function vigia(fn){para();let ocupado=false;timer=setInterval(async()=>{if(ocupado)return;ocupado=true;const meu=timer;
- try{const s=await api(cod);if(meu!=timer)return;if(s){if(s.sair&&s.sair!=lado){para();return tela('<h3>O adversário saiu da sala.</h3>')}erro(' ');await fn(s)}}catch(e){if(meu==timer)erro()}finally{ocupado=false}},1000)}
+ try{const s=await api(cod);if(meu!=timer)return;if(s){if(s.sair&&s.sair!=lado){para();return tela(s.sair=='h'?'<h3>A sala foi encerrada.</h3>':'<h3>O adversário saiu da sala.</h3>')}erro(' ');await fn(s)}}catch(e){if(meu==timer)erro()}finally{ocupado=false}},1000)}
 
 function espera(){tela(`<h3>${lado=='h'?'Procurando adversário…':'Adversário encontrado!'}</h3><p>${lado=='h'?'Deixe esta tela aberta até alguém tocar em Conectar.':'A partida já vai começar.'}</p><p id="oerr"></p>`);
  let vez=0,indo=false;
@@ -3197,9 +3197,12 @@ const para=()=>{clearTimeout(timer);timer=null;clearInterval(anima);anima=null};
 function telaC(h){box.innerHTML=`<div>${bt('cosair','‹ Sair')}${h}<p id="coerr" role="status"></p></div>`;$('cosair').onclick=sair}
 const erro=t=>{const e=$('coerr');if(e)e.textContent=t??'Sem conexão. Confira a internet e as regras do Firebase.'};
 function fecha(){para();box?.remove();box=cod=sala=null}
-function sair(){const s=sala,c=cod;
- if(c&&s&&!s.jogo&&!s.fim){ /* antes de começar, sair libera a vaga (ou encerra a sala, se for o dono) */
-  (s.dono==meuId?api(c+'/fim','PUT',true):api(c+'/p/'+meuId,'DELETE')).catch(()=>{});grava('co_sala',null)}
+function sair(e){const s=sala,c=cod;
+ if(c&&s&&!s.fim&&s.dono==meuId){ /* o dono saiu: a sala acaba para todos */
+  const b=e?.target;if(b&&b.textContent!='Toque de novo para encerrar a sala'){b.textContent='Toque de novo para encerrar a sala';return}
+  api(c+'/fim','PUT',true).catch(()=>{});grava('co_sala',null)}
+ else if(c&&s&&!s.jogo&&!s.fim){ /* antes de começar, sair libera a vaga */
+  api(c+'/p/'+meuId,'DELETE').catch(()=>{});grava('co_sala',null)}
  if(s?.jogo&&s.jogo.r>=s.jogo.fases.length||s?.fim)grava('co_sala',null);
  fecha()}
 
@@ -3254,7 +3257,7 @@ async function entra(){const b=box,c=$('coc').value.replace(/\D/g,''),t=$('cot')
 function abreSala(c){para();cod=c;sala=null;visto=-1;assinatura='';ocupado=false;grava('co_sala',c);telaC('<h3>Carregando a sala…</h3>');olha()}
 async function olha(){const c=cod,b=box;if(!c||ocupado)return;ocupado=true;clearTimeout(timer);
  try{const s=await api(c);if(cod!==c||box!==b)return;erro('');
-  if(!s||s.fim){grava('co_sala',null);sala=null;cod=null;telaC('<h3>A sala foi encerrada.</h3>');return}
+  if(!s||s.fim){para();grava('co_sala',null);sala=null;cod=null;telaC('<h3>A sala foi encerrada.</h3>');return}
   sala=s;mostra()}catch(e){if(cod===c)erro()}finally{ocupado=false;if(cod===c&&box===b)timer=setTimeout(olha,1500)}}
 function mostra(){if(!sala.jogo)return saguao();
  const r=sala.jogo.r||0;if(anima)return; /* rodada passando na tela: espera terminar */
@@ -3400,6 +3403,7 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
+'🚪 Salas online: quando o dono sai, a sala acaba para todos',
 '⏩ Carreira: simulação rápida até a decisão, parando na última rodada e nas finais continentais e intercontinentais para assistir',
 '🥅 Gol maior, com trave que rebate a bola e rede que balança',
 '🎥 Câmera 3D melhorada: 3 ângulos, jogadores animados, bola com rastro e comemoração de gol',
@@ -4811,7 +4815,11 @@ async function olha(){const c=cod,b=box;if(!c||ocupado)return;ocupado=true;clear
   if(s.ini&&s.dono==meuId&&!calculando){const l=gente(s);if(l.every(([,p])=>p.bot||p.pronto===(s.rod||0)))joga()}}
  catch(e){if(cod===c)erro()}finally{ocupado=false;if(cod===c&&box===b){clearTimeout(timer);timer=setTimeout(olha,2500)}}}
 
-function tela(h){const y=box.scrollTop;if(!h.includes('id="ccvivo"'))clearInterval(anima),anima=null;box.innerHTML=`<div>${bt('ccsair','‹ Sair')}${h}<p id="ccerr" role="status"></p></div>`;box.scrollTop=y;$('ccsair').onclick=fecha}
+function tela(h){const y=box.scrollTop;if(!h.includes('id="ccvivo"'))clearInterval(anima),anima=null;box.innerHTML=`<div>${bt('ccsair','‹ Sair')}${h}<p id="ccerr" role="status"></p></div>`;box.scrollTop=y;$('ccsair').onclick=sai}
+function sai(e){if(cod&&sala&&sala.dono==meuId){ /* o dono saiu: a sala acaba para todos */
+  const b=e.target;if(b.textContent!='Toque de novo para encerrar a sala'){b.textContent='Toque de novo para encerrar a sala';return}
+  api(cod+'/fim','PUT',true).catch(()=>{});grava('cc_sala',null)}
+ fecha()}
 function fecha(){clearTimeout(timer);clearInterval(anima);anima=null;visto=-1;box?.remove();box=cod=sala=mundo=null;rodM=-1;assin=''}
 
 function inicio(){clearTimeout(timer);cod=sala=mundo=null;rodM=-1;const salva=le('cc_sala',null);
