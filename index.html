@@ -9,7 +9,7 @@ function histHtml(d){const G=[['Ligas',/Série|^Liga (?!Europa)|Estadual/],['Cop
  const lista=i=>Object.keys(d||{}).filter(n=>cat(n)==i).sort().map(comp).join('')||'<p>Nenhum campeão ainda.</p>';
  return`<div><h3>📜 Histórico</h3><div style="display:flex;flex-wrap:wrap;gap:4px">${ordem.map((i,p)=>`<button type="button" aria-pressed="${!p}" onclick="const c=this.parentNode;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x==this));[...c.parentNode.querySelectorAll(':scope>section')].forEach((s,k)=>s.hidden=k!=${p})">${G[i][0]}</button>`).join('')}</div>${ordem.map((i,p)=>`<section ${p?'hidden':''}>${lista(i)}</section>`).join('')}</div>`}
 </script>
-<script>window.VERSAO_JOGO='1.39.0'</script>
+<script>window.VERSAO_JOGO='1.40.0'</script>
 <title>Amadorão</title>
 <meta name="claude:search" content="Jogo simulador de futebol. Simule temporadas do Brasileirão Séries A, B e C, Copa do Brasil, Libertadores, Sul-Americana, Recopa e Intercontinental, por temporada ou jogo a jogo.">
 <style>
@@ -1427,11 +1427,6 @@ function falemEstouram(primeira){
  const titulo=t.includes(meu)?`${fali} fale e ${estoura} estoura`:`Falência e estouro em ${K.ano}: ${liga}`;
  (K.news??=[]).unshift({t:titulo,x:txt,d:0,ano:K.ano});K.news.length=Math.min(K.news.length,30);
  diz(`📉📈 ${titulo}. Veja no Jornal.`)}}
-/* carreira de treinador: todo clube ganha 2 de força por temporada (máximo 99) */
-function sobeTimes(){const mais=v=>Math.min(99,v+2);
- for(const n in K.br)K.br[n].s=mais(K.br[n].s);
- for(const n in K.ext||{})K.ext[n].s=mais(K.ext[n].s);
- for(const n in K.w.s)if(!Object.prototype.propertyIsEnumerable.call(K.br,n)&&!K.ext?.[n])(K.mud??={})[n]=(K.mud[n]??0)+2}
 function novaTemp(){if(K.br&&!K.mu1){const u=sobeUra(K.br,K.club);if(u&&K.w?.s)K.w.s[nv('Manu Ura')]=u.s;K.mu1=1}const primeira=!K.w;ligaExt();K.day=0;K.st={n:0,g:0,a:0,lg:0,nota:0,j:0,cs:0};K.ganhei=[];K.w={c:[],m:[],s:{}};K.q??={};K.rep??={};criaClubes();for(const n in K.ext||{})K.w.s[n]=K.ext[n].s;falemEstouram(primeira);criaSelecoes();if(janela(0))propostas()}
 const meuJogo=m=>K.w.c[m.c].sel?m.a==K.nac||m.b==K.nac:!!K.club&&(m.a==K.club||m.b==K.club);
 const eu=m=>!K.tec&&meuJogo(m)&&(!K.w.c[m.c].sel||convocado())&&!motivo(m);
@@ -1661,7 +1656,6 @@ function fimAno(){if(K.club&&campeao('Libertadores')==K.club)K.escolha=K.club;el
  const mov=[];for(const [de,para,q,sobe] of [['A','B',-3,0],['B','A',4,1],['B','C',-4,0],['C','B',4,1],['C','D',-4,0],['D','C',4,1]]){const l=K.class[BRD[de]];(q>0&&sobe?sobem(de,l):l.slice(de=='A'?-3:-4)).forEach(n=>mov.push([n,para]))}
  mov.forEach(([n,d])=>{if(d>K.br[n].d)rebaixa(n,`Série ${K.br[n].d} → ${d}`);K.br[n].d=d});
  if(ultD)for(const [n,d,m] of vagasD(K.br,K.uf,{eraD,eraE,ult:ultD,antes:u10A,depois:K.u10,tabs})){if(d=='E')rebaixa(n,m);if(n==K.club)diz(`📋 ${n}: ${m}`)}
- if(K.tec)sobeTimes();
  K.ano++;if(!K.tec)K.idade++;if(K.idade>33)for(let i=0;i<K.idade-31;i++){const j=rnd(0,9);K.att[j]=Math.max(30,K.att[j]-1)}
  if(!K.tec&&K.idade>=35){K.fim=true;diz('Aposentadoria obrigatória aos 35.')}
  K.props=[];novaTemp();if(!K.tec)novaMeta();if(!K.club){propostas(true);propostas(true)}dispensa()}
@@ -3593,7 +3587,7 @@ new MutationObserver(pinta).observe(document.body,{childList:true,subtree:true,c
 <script>
 /* a cada atualização: mudar VERSAO_JOGO e a lista NOVIDADES */
 (()=>{const VERSAO_JOGO=window.VERSAO_JOGO,NOVIDADES=[
-'📈 Carreira de treinador: todos os clubes ganham 2 de força por temporada',
+'📉 Carreira de treinador: os clubes não ganham mais 2 de força a cada temporada',
 '📅 O calendário agora vai até o ano 3667067',
 '⏭️ Simular anos agora vai de 1 a 1000, meio segundo por ano',
 '⏭️ Simular de 1 a 100 anos não te demite mais: você fica no seu time',
